@@ -286,8 +286,8 @@ async function testPendingSharedFileImportAndRelease() {
 
   subscribeToSharedFileBridge(
     {
-      onFile: (file) => {
-        files.push(file)
+      onFile: async (_name, read) => {
+        files.push(await read())
       },
       onError: (message) => {
         throw new Error(message)
@@ -308,8 +308,8 @@ async function testWarmSharedFileImportAndListenerCleanup() {
   const errors: string[] = []
   const unsubscribe = subscribeToSharedFileBridge(
     {
-      onFile: (file) => {
-        files.push(file)
+      onFile: async (_name, read) => {
+        files.push(await read())
       },
       onError: (message) => errors.push(message),
     },
@@ -341,8 +341,8 @@ async function testDuplicatePendingAndWarmEventsAreIgnored() {
 
   subscribeToSharedFileBridge(
     {
-      onFile: (file) => {
-        files.push(file)
+      onFile: async (_name, read) => {
+        files.push(await read())
       },
       onError: (message) => {
         throw new Error(message)

@@ -365,7 +365,7 @@ function patternChangeState(
   }
 }
 
-function rankNotableChanges(earlyLate: DynamicsComparison, recentPrior: DynamicsComparison): MetricChange[] {
+export function rankNotableChanges(earlyLate: DynamicsComparison, recentPrior: DynamicsComparison): MetricChange[] {
   const selected = new Map<string, MetricChange>()
   for (const comparison of [earlyLate, recentPrior]) {
     const notable = comparison.changes

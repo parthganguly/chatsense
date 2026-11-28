@@ -6,12 +6,16 @@ import { expect, test, type Page } from "@playwright/test"
 // roving tabs, 320px/200% reflow, Clear chat, import errors, warm-share banner.
 // Inputs are the committed synthetic Stage 8A stimuli; no personal export.
 const DIR = path.join(process.cwd(), "tests", "viewport", "fixtures", "stage8a-v1")
-const TABS = ["Overview", "Changes", "Rhythm", "People"] as const
+const TABS = ["Overview", "Changes", "People", "Rhythm"] as const
+const IMPORT_HEADING = "See observable communication patterns from a WhatsApp export."
+// Each Read's evidence button routes to the destination that holds its evidence
+// and focuses that destination's heading (the Overview totals heading for the
+// "inspect observed counts below" case).
 const CARDS = [
-  { id: "s8a-v1-c1-pattern-change", frozenNowMs: 1778182200000, label: "the Changes tab", tab: "Changes", heading: "changes-narrative-heading" },
-  { id: "s8a-v1-c4-unusual-silence", frozenNowMs: 0, label: "the Rhythm tab", tab: "Rhythm", heading: "rhythm-narrative-heading" },
-  { id: "s8a-v1-c2-carried-balanced", frozenNowMs: 0, label: "the People tab", tab: "People", heading: "people-narrative-heading" },
-  { id: "s8a-v1-c5-insufficient", frozenNowMs: 0, label: "the summary below", tab: "Overview", heading: "narrative-heading" },
+  { id: "s8a-v1-c1-pattern-change", frozenNowMs: 1778182200000, label: /^Inspect period comparisons in Changes/, tab: "Changes", heading: "view-heading" },
+  { id: "s8a-v1-c4-unusual-silence", frozenNowMs: 0, label: /^Inspect pauses & quiet in Rhythm/, tab: "Rhythm", heading: "view-heading" },
+  { id: "s8a-v1-c2-carried-balanced", frozenNowMs: 0, label: /^Inspect contact balance in People/, tab: "People", heading: "view-heading" },
+  { id: "s8a-v1-c5-insufficient", frozenNowMs: 0, label: /^Inspect observed counts below/, tab: "Overview", heading: "overview-totals" },
 ]
 for (const card of CARDS) {
   const meta = JSON.parse(readFileSync(path.join(DIR, "cards.json"), "utf8")).find((c: { id: string }) => c.id === card.id)
@@ -21,11 +25,9 @@ for (const card of CARDS) {
 test.use({ locale: "en-US", timezoneId: "UTC" })
 
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true })
-const scrollTop = (page: Page) => page.evaluate(() => document.querySelector('[role="tabpanel"]')!.scrollTop)
-const setScroll = (page: Page, top: number) =>
-  page.evaluate((value) => {
-    document.querySelector('[role="tabpanel"]')!.scrollTop = value
-  }, top)
+// The report scrolls the page itself (sticky top bar, no inner scroller).
+const scrollTop = (page: Page) => page.evaluate(() => window.scrollY)
+const setScroll = (page: Page, top: number) => page.evaluate((value) => window.scrollTo(0, value), top)
 const activeId = (page: Page) => page.evaluate(() => document.activeElement?.id ?? "")
 
 async function importCard(page: Page, card: { id: string; frozenNowMs: number }) {
@@ -51,20 +53,22 @@ for (const card of CARDS) {
       await setScroll(page, 100000)
     }
 
-    const button = page.getByRole("button", { name: `See the evidence in ${card.label}` })
-    await expect(page.getByRole("link", { name: /See the evidence/ })).toHaveCount(0)
+    const button = page.locator("#btn-read-details")
+    await expect(button).toHaveText(card.label)
+    await expect(page.getByRole("link", { name: /Inspect/ })).toHaveCount(0)
     await button.click()
 
     await expect(tab(page, card.tab)).toHaveAttribute("aria-selected", "true")
     expect(await activeId(page)).toBe(card.heading)
     const heading = page.locator(`#${card.heading}`)
     await expect(heading).toBeInViewport()
+    // The heading clears the sticky bar and sits fully inside the viewport.
     const fits = await heading.evaluate((el) => {
       const rect = el.getBoundingClientRect()
-      const main = document.querySelector('[role="tabpanel"]')!.getBoundingClientRect()
-      return rect.top >= main.top - 1 && rect.bottom <= main.bottom + 1
+      const bar = document.querySelector(".topbar")!.getBoundingClientRect()
+      return rect.top >= bar.bottom - 1 && rect.bottom <= window.innerHeight + 1
     })
-    expect(fits, "heading sits inside the scroll area").toBe(true)
+    expect(fits, "heading sits below the sticky bar, inside the viewport").toBe(true)
     expect(await heading.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none")
     if (card.tab !== "Overview") {
       expect(await scrollTop(page), "destination offset was reset, not restored").toBeLessThan(2000)
@@ -78,22 +82,29 @@ test("each tab keeps its own scroll offset and starts at 0", async ({ page }) =>
   const overviewTop = await scrollTop(page)
   expect(overviewTop).toBeGreaterThan(300)
 
-  for (const name of ["Changes", "Rhythm", "People"]) {
-    await tab(page, name).click()
+  // The chapter pills scroll away with the page, so while scrolled the sticky bar's
+  // "All sections" sheet is how a reader switches without losing their place.
+  const switchTo = async (name: string) => {
+    await page.locator("#btn-open-sections-top").click()
+    await page.getByRole("dialog").getByRole("button", { name: new RegExp(`^${name}`) }).click()
+    await expect(tab(page, name)).toHaveAttribute("aria-selected", "true")
+  }
+  for (const name of ["Changes", "People", "Rhythm"]) {
+    await switchTo(name)
     expect(await scrollTop(page), `${name} inherited Overview's offset`).toBe(0)
   }
-  await tab(page, "Changes").click()
+  await switchTo("Changes")
   await setScroll(page, 300)
-  await tab(page, "Overview").click()
+  await switchTo("Overview")
   expect(Math.abs((await scrollTop(page)) - overviewTop)).toBeLessThanOrEqual(1)
-  await tab(page, "Changes").click()
+  await switchTo("Changes")
   expect(Math.abs((await scrollTop(page)) - 300)).toBeLessThanOrEqual(1)
 
   await page.getByRole("button", { name: "Clear chat and return to import" }).click()
   await page.locator("input[type=file]").setInputFiles(path.join(DIR, `${CARDS[0].id}.txt`))
   await expect(tab(page, "Overview")).toBeVisible({ timeout: 30_000 })
   expect(await scrollTop(page)).toBe(0)
-  for (const name of ["Changes", "Rhythm", "People"]) {
+  for (const name of ["Changes", "People", "Rhythm"]) {
     await tab(page, name).click()
     expect(await scrollTop(page), `${name} kept an offset across Clear chat`).toBe(0)
   }
@@ -116,13 +127,13 @@ test("tabs use roving tabindex and keyboard navigation", async ({ page }) => {
   await page.keyboard.press("Enter")
   await expect(tab(page, "Changes")).toHaveAttribute("aria-selected", "true")
   await page.keyboard.press("End")
-  await expect(tab(page, "People")).toBeFocused()
+  await expect(tab(page, "Rhythm")).toBeFocused()
   await page.keyboard.press("ArrowRight")
   await expect(tab(page, "Overview")).toBeFocused()
   await page.keyboard.press("ArrowLeft")
-  await expect(tab(page, "People")).toBeFocused()
+  await expect(tab(page, "Rhythm")).toBeFocused()
   await page.keyboard.press("Space")
-  await expect(tab(page, "People")).toHaveAttribute("aria-selected", "true")
+  await expect(tab(page, "Rhythm")).toHaveAttribute("aria-selected", "true")
   await page.keyboard.press("Home")
   await expect(tab(page, "Overview")).toBeFocused()
   await page.keyboard.press("Enter")
@@ -162,21 +173,21 @@ for (const mode of [
 
       const geometry = await page.evaluate(() => {
         const rect = (el: Element) => el.getBoundingClientRect().toJSON()
-        const header = document.querySelector("header")!
-        const title = header.querySelector("h1")!
-        const clear = header.querySelector("button")!
-        const meta = header.querySelector("p")!
+        const header = document.querySelector(".topbar")!
+        const title = header.querySelector(".top-title")!
+        const clear = header.querySelector('button[aria-label="Clear chat and return to import"]')!
+        const meta = header.querySelector(".kicker-loc")!
         const lineHeight = parseFloat(getComputedStyle(meta).lineHeight)
-        const tabs = [...document.querySelectorAll('[role="tab"]')].map((el) => ({
-          rect: rect(el),
-          clipped: [...el.querySelectorAll("span")].some((s) => s.scrollWidth > s.clientWidth + 1),
-          // One line per label means no word was split mid-word.
-          labelLines: [...el.querySelectorAll("span")].map((s) => {
-            const range = document.createRange()
-            range.selectNodeContents(s)
-            return range.getClientRects().length
-          }),
-        }))
+        const tabs = [...document.querySelectorAll('[role="tab"]')].map((el) => {
+          // The tab's own text: one line per label means no word was split mid-word.
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          return {
+            rect: rect(el),
+            clipped: el.scrollWidth > el.clientWidth + 1,
+            labelLines: [range.getClientRects().length],
+          }
+        })
         const titleRange = document.createRange()
         titleRange.selectNodeContents(title)
         return {
@@ -191,9 +202,9 @@ for (const mode of [
           tabs,
         }
       })
-      expect(geometry.clearText).toBe("Clear chat")
+      expect(geometry.clearText).toBe("Clear")
       expect(geometry.clearName).toBe("Clear chat and return to import")
-      expect(geometry.metaText).toMatch(/^120 messages from /)
+      expect(geometry.metaText).toMatch(/ · 120 msgs · stops May 7$/)
       expect(geometry.metaLines, `${name}: metadata lines`).toBeLessThanOrEqual(2)
       expect(boxesOverlap(geometry.title as DOMRect, geometry.clear as DOMRect), `${name}: title/clear overlap`).toBe(false)
       expect(geometry.clear.right).toBeLessThanOrEqual(geometry.width + 0.5)
@@ -218,6 +229,8 @@ for (const mode of [
       const card = document.querySelector('section[aria-label="Relationship read"]')!
       const right = card.getBoundingClientRect().right
       return [...card.querySelectorAll("*")].some((el) => {
+        // A chart's text table scrolls inside its own keyboard-focusable region (WCAG 1.4.10 exempts data tables).
+        if (el.closest(".data-table-wrap")) return false
         const range = document.createRange()
         range.selectNodeContents(el)
         return [...range.getClientRects()].some((r) => r.right > right + 0.5)
@@ -227,7 +240,7 @@ for (const mode of [
 
     // Onboarding at the same size.
     await page.getByRole("button", { name: "Clear chat and return to import" }).click()
-    await expect(page.getByRole("heading", { name: "ChatSense", level: 1 })).toBeFocused()
+    await expect(page.getByRole("heading", { level: 1, name: IMPORT_HEADING })).toBeFocused()
     // Inspect the real text range and focus outline, not just the block box.
     const h1 = await page.evaluate(() => {
       const el = document.querySelector("h1")!
@@ -248,36 +261,41 @@ for (const mode of [
         height: window.innerHeight,
       }
     })
-    expect(h1.rects, "ChatSense text is one whole line").toHaveLength(1)
-    const line = h1.rects[0]
-    expect(line.left, "text inside heading").toBeGreaterThanOrEqual(h1.box.left - 0.5)
-    expect(line.right, "text inside heading").toBeLessThanOrEqual(h1.box.right + 0.5)
-    expect(line.left, "text inside viewport").toBeGreaterThanOrEqual(-0.5)
-    expect(line.right, "text inside viewport").toBeLessThanOrEqual(h1.width + 0.5)
+    // The heading is a sentence: every wrapped line stays inside the heading, the focus ring and the viewport.
+    expect(h1.rects.length, "heading has text lines").toBeGreaterThan(0)
+    for (const line of h1.rects) {
+      expect(line.left, "text inside heading").toBeGreaterThanOrEqual(h1.box.left - 0.5)
+      expect(line.right, "text inside heading").toBeLessThanOrEqual(h1.box.right + 0.5)
+      expect(line.left, "text inside viewport").toBeGreaterThanOrEqual(-0.5)
+      expect(line.right, "text inside viewport").toBeLessThanOrEqual(h1.width + 0.5)
+      expect(line.right, "text inside focus outline").toBeLessThanOrEqual(h1.outline.right)
+    }
     expect(h1.outlineStyle).not.toBe("none")
-    expect(line.right, "text inside focus outline").toBeLessThanOrEqual(h1.outline.right)
     expect(h1.outline.left, "outline inside viewport").toBeGreaterThanOrEqual(-0.5)
     expect(h1.outline.right, "outline inside viewport").toBeLessThanOrEqual(h1.width + 0.5)
     expect(h1.outline.top, "outline inside viewport").toBeGreaterThanOrEqual(-0.5)
     expect(h1.outline.bottom, "outline inside viewport").toBeLessThanOrEqual(h1.height + 0.5)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    // The brand mark (two participant dots) keeps its small intrinsic size and stays on screen.
     const mark = await page.evaluate(() => {
-      const svgBox = document.querySelector("h1")!.previousElementSibling!.getBoundingClientRect()
-      return { w: svgBox.width, h: svgBox.height }
+      const box = document.querySelector(".brand-mark .mark-dots")!.getBoundingClientRect()
+      return { w: box.width, h: box.height, left: box.left, right: box.right }
     })
-    expect(Math.abs(mark.w - mark.h)).toBeLessThanOrEqual(1)
     expect(mark.w).toBeLessThan(120)
+    expect(mark.h).toBeLessThan(120)
+    expect(mark.left).toBeGreaterThanOrEqual(0)
+    expect(mark.right).toBeLessThanOrEqual(mode.width)
   })
 }
 
 test("Clear chat returns to import with focus and persists nothing", async ({ page }) => {
   await importCard(page, CARDS[0])
-  await expect(page.getByRole("button", { name: "Clear chat and return to import" })).toContainText("Clear chat")
+  await expect(page.getByRole("button", { name: "Clear chat and return to import" })).toContainText("Clear")
   await expect(page.getByRole("button", { name: "Analyze another export" })).toHaveCount(0)
   await page.getByRole("button", { name: "Clear chat and return to import" }).click()
   await expect(page.getByRole("tablist")).toHaveCount(0)
-  await expect(page.getByText("120 messages from")).toHaveCount(0)
-  await expect(page.getByRole("heading", { name: "ChatSense" })).toBeFocused()
+  await expect(page.getByText("120 msgs")).toHaveCount(0)
+  await expect(page.getByRole("heading", { level: 1, name: IMPORT_HEADING })).toBeFocused()
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0)
   expect(await page.locator("input[type=file]").inputValue()).toBe("")
   await page.getByRole("button", { name: "Try demo export" }).click()

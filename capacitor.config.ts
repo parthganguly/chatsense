@@ -12,6 +12,7 @@ const config: CapacitorConfig = {
     // Default is enabled for debuggable builds. QA (Maestro) uses the
     // accessibility tree, not DevTools; enable locally only when needed.
     webContentsDebuggingEnabled: false,
+    adjustMarginsForEdgeToEdge: 'auto',
   },
 };
 

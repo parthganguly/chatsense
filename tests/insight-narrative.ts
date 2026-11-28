@@ -194,10 +194,13 @@ function testAllRequiredCategoriesAreProduced() {
 }
 
 function testAllScreensLeadWithNarrative() {
-  assertSourceOrder("features/overview/OverviewScreen.tsx", "Evidence-backed summary", "At a glance")
-  assertSourceOrder("features/changes/ChangesScreen.tsx", "What changed?", "Changes over time")
-  assertSourceOrder("features/people/PeopleScreen.tsx", "Contact maintenance", "Who contributes")
-  assertSourceOrder("features/rhythm/RhythmScreen.tsx", "Pause story", "Conversation rhythm")
+  // Quiet Chamber (#47) composition: each destination leads with the takeaway
+  // and its evidence, and closes with the plain-English narrative as a
+  // disclosure. The narrative therefore follows the raw measures it explains.
+  assertSourceOrder("features/overview/OverviewScreen.tsx", "Observed totals", "Evidence-backed summary")
+  assertSourceOrder("features/changes/ChangesScreen.tsx", "Notable shifts", "What changed?")
+  assertSourceOrder("features/people/PeopleScreen.tsx", "Who contributes", "Contact maintenance")
+  assertSourceOrder("features/rhythm/RhythmScreen.tsx", "Ordered completed pauses", "Pause story")
 }
 
 function testNarrativeIsContentIndependent() {
@@ -230,12 +233,12 @@ function testNarrativeIgnoresAdversarialMessageContent() {
   }
 }
 
-function assertSourceOrder(file: string, narrativeText: string, rawText: string): void {
+function assertSourceOrder(file: string, earlierText: string, laterText: string): void {
   const source = readFileSync(path.join(process.cwd(), file), "utf8")
-  const narrativeIndex = source.indexOf(narrativeText)
-  const rawIndex = source.indexOf(rawText)
-  assert.equal(narrativeIndex >= 0, true, `${file} is missing ${narrativeText}`)
-  assert.equal(rawIndex > narrativeIndex, true, `${file} must show ${narrativeText} before ${rawText}`)
+  const earlierIndex = source.indexOf(earlierText)
+  const laterIndex = source.indexOf(laterText)
+  assert.equal(earlierIndex >= 0, true, `${file} is missing ${earlierText}`)
+  assert.equal(laterIndex > earlierIndex, true, `${file} must show ${earlierText} before ${laterText}`)
 }
 
 function balancedMaintenanceFixture(): string {

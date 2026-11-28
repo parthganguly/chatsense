@@ -1,111 +1,121 @@
-import { Activity, Clock3, MessagesSquare, Moon, TrendingDown, TrendingUp } from "lucide-react"
-import { formatDuration, type ChatAnalysis } from "@chatsense/core"
-import { DataRow } from "@/components/analytics/DataRow"
-import { MetricCard } from "@/components/analytics/MetricCard"
-import { MiniBars } from "@/components/analytics/MiniBars"
+import type { ChatAnalysis, RelationshipRead } from "@chatsense/core"
+import { Caveat, FolioCard, FolioRow, StatGrid, StatTile } from "@/components/analytics/folio"
 import { NarrativeSection } from "@/components/analytics/NarrativeSection"
-import { ProgressRow } from "@/components/analytics/ProgressRow"
-import { SectionHeading } from "@/components/analytics/SectionHeading"
 import { TakeawayCard } from "@/components/analytics/TakeawayCard"
-import { formatDateTime, formatHour, formatNumber, formatTrend } from "@/utils/formatting"
+import { OngoingQuietFigure } from "@/components/charts/ReadFigures"
+import { DailyActivityFigure, WeekdayAndHourlyFigures } from "@/components/charts/RhythmFigures"
+import type { ReportClock } from "@/features/overview/readModel"
+import { formatDate, formatDateTime, formatMinutes, formatNumber, formatOrdinal, formatPercent, formatTrend } from "@/utils/formatting"
 
-export function RhythmScreen({ analysis }: { analysis: ChatAnalysis }) {
-  const { activity, replyDynamics, silenceSummary, threadCount, relationshipDynamics } = analysis
-  const pauseSummary = relationshipDynamics.pauseSummary
-  const reconnectors =
-    pauseSummary.reconnectingParticipants.length > 0
-      ? pauseSummary.reconnectingParticipants.map((participant) => participant.sender).join(", ")
-      : "No 24h restarts"
+export function RhythmScreen({
+  analysis,
+  relationshipRead: read,
+  clock,
+  selectedDay,
+  onSelectDay,
+}: {
+  analysis: ChatAnalysis
+  relationshipRead: RelationshipRead
+  clock: ReportClock
+  selectedDay: string | null
+  onSelectDay: (day: string, focusId: string) => void
+}) {
+  const pauses = analysis.relationshipDynamics.pauseSummary
+  const silence = analysis.silenceSummary
+  const activity = analysis.activity
+  const lastTurn = analysis.relationshipDynamics.turns.at(-1)
+  const endDate = formatDate(analysis.overview.endedAt)
 
   return (
-    <div className="space-y-7 px-5 py-5">
-      <TakeawayCard takeaway={analysis.narrative.takeaways.rhythm} />
+    <>
+      <TakeawayCard heading="Rhythm & pauses" takeaway={analysis.narrative.takeaways.rhythm} />
 
-      <NarrativeSection
-        eyebrow="Plain-English read"
-        title="Pause story"
-        section={analysis.narrative.sections.rhythm}
-        guardrail={analysis.narrative.guardrail}
-      />
+      {read.ongoingQuiet ? (
+        <OngoingQuietFigure analysis={analysis} read={read} clock={clock} />
+      ) : (
+        <FolioCard pad>
+          <p className="strong">End-of-export quiet state</p>
+          <p className="folio-sub">
+            {lastTurn?.openAtExportEnd
+              ? `The final turn by ${lastTurn.sender} remained open when the export ended on ${endDate}. No following reply is recorded in this file (right-censored).`
+              : `No ongoing-quiet comparison is active beyond the export's last message on ${endDate}.`}
+          </p>
+        </FolioCard>
+      )}
 
-      <section>
-        <SectionHeading eyebrow="Time series" title="Conversation rhythm" />
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <MetricCard label="Recent trend" value={formatTrend(activity.recentTrend)} icon={trendIcon(activity.recentTrend)} />
-          <MetricCard label="Threads" value={formatNumber(threadCount)} icon={MessagesSquare} />
-          <MetricCard label="Peak time" value={formatHour(activity.peakHour)} icon={Clock3} />
-          <MetricCard label="Night messages" value={`${activity.nightMessageRate}%`} icon={Moon} />
+      <StatGrid>
+        <StatTile label="Longest completed pause" value={formatMinutes(silence.longestSilenceMinutes)} note={`${formatNumber(pauses.longPauseCount)} pauses ≥ 24h`} />
+        <StatTile
+          label="Median (all observed gaps)"
+          value={formatMinutes(pauses.medianInterMessageGapMinutes)}
+          note={`All inter-message gaps · ${formatNumber(analysis.threadCount)} threads`}
+        />
+        <StatTile
+          label="Latest completed gap"
+          value={formatMinutes(pauses.latestGapMinutes)}
+          note={pauses.latestGapPercentile !== null ? `${formatOrdinal(pauses.latestGapPercentile)} percentile` : "Percentile unavailable"}
+        />
+        <StatTile
+          label="Recent 7d activity"
+          value={activity.recentVsPriorPct !== null ? `${activity.recentVsPriorPct > 0 ? "+" : ""}${formatPercent(activity.recentVsPriorPct)}` : "—"}
+          note={formatTrend(activity.recentTrend)}
+        />
+      </StatGrid>
+
+      <FolioCard pad>
+        <div className="strong">Extended completed silences</div>
+        <div className="folio-sub tnum">
+          {formatNumber(silence.unusualSilenceCount)} completed gaps exceeded this chat&apos;s {formatMinutes(silence.unusualSilenceThresholdMinutes)} threshold.
+          {pauses.reconnectingParticipants.length ? (
+            <>
+              <br />
+              Restarts after 24h+ pauses:{" "}
+              {pauses.reconnectingParticipants.map((person, index) => (
+                <span key={person.sender}>
+                  {index > 0 ? " · " : ""}
+                  <bdi>{person.sender}</bdi>: {formatNumber(person.count)} ({formatPercent(person.share)})
+                </span>
+              ))}
+              .
+            </>
+          ) : null}
         </div>
-      </section>
+      </FolioCard>
 
-      <section>
-        <SectionHeading eyebrow="Last 30 days in export" title="Daily message volume" />
-        <div className="mt-4">
-          <MiniBars points={activity.dailyCounts} />
-        </div>
-      </section>
-
-      <section>
-        <SectionHeading eyebrow="Across the week" title="Messages by weekday" />
-        <div className="mt-4 space-y-3">
-          {activity.weekdayCounts.map((day) => (
-            <ProgressRow
-              key={day.label}
-              label={day.label.slice(0, 3)}
-              value={day.count}
-              max={Math.max(...activity.weekdayCounts.map((point) => point.count), 1)}
-              valueLabel={formatNumber(day.count)}
-            />
-          ))}
-        </div>
-      </section>
-
-      <section>
-        <SectionHeading eyebrow="Pauses and restarts" title="Long gaps in context" />
-        <div className="mt-4 divide-y divide-slate-200 border-y border-slate-200 bg-white">
-          <DataRow label="Longest observed gap" value={formatDuration(silenceSummary.longestSilenceMinutes)} />
-          <DataRow label="Median inter-message gap" value={formatDuration(pauseSummary.medianInterMessageGapMinutes)} />
-          <DataRow label="Pauses at least 24h" value={formatNumber(pauseSummary.longPauseCount)} />
-          <DataRow
-            label="Latest gap percentile"
-            value={pauseSummary.latestGapPercentile === null ? "No data" : `${pauseSummary.latestGapPercentile}%`}
-          />
-          <DataRow label="Reconnecting participants" value={reconnectors} />
-          <DataRow label="Average reply" value={formatDuration(replyDynamics.avgReplyMinutes)} />
-        </div>
-        {pauseSummary.longestPauses.length > 0 ? (
-          <div className="mt-4 space-y-2">
-            {pauseSummary.longestPauses.map((pause) => (
-              <div
-                key={`${pause.startedAt}-${pause.endedAt}`}
-                className="rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-sm"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                  <div className="min-w-0">
-                    <p className="break-words font-semibold text-slate-800">
-                      {formatDateTime(pause.startedAt)} to {formatDateTime(pause.endedAt)}
-                    </p>
-                    <p className="mt-1 text-slate-500">
-                      First message afterward: {pause.reconnectingSender ?? "No following sender"}
-                    </p>
+      <h2 className="section-h2">Ordered completed pauses</h2>
+      <p className="section-lead">Longest completed pauses inside the export, with the first observed sender who followed each pause.</p>
+      <FolioCard>
+        {pauses.longestPauses.length ? (
+          pauses.longestPauses.map((pause) => (
+            <FolioRow
+              key={`${pause.startedAt}-${pause.endedAt}`}
+              main={<span className="row-title tnum">{formatMinutes(pause.durationMinutes)}</span>}
+              sub={`${formatDateTime(pause.startedAt)} → ${formatDateTime(pause.endedAt)}`}
+              value={
+                <>
+                  <div className="small muted weak">First observed sender</div>
+                  <div>
+                    <bdi>{pause.reconnectingSender ?? "Not recorded"}</bdi>
                   </div>
-                  <span className="shrink-0 font-bold text-emerald-800">{formatDuration(pause.durationMinutes)}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : null}
-        <p className="mt-3 text-xs leading-5 text-slate-500">
-          Latest percentile compares only with earlier gaps in this export. A restart is counted only when a participant
-          sends the first message after a pause of at least 24 hours. This is a timing observation, not a motive claim.
-        </p>
-      </section>
-    </div>
-  )
-}
+                </>
+              }
+            />
+          ))
+        ) : (
+          <FolioRow main={<span className="folio-sub">No completed inter-message pauses recorded in this export.</span>} />
+        )}
+      </FolioCard>
 
-function trendIcon(trend: ChatAnalysis["activity"]["recentTrend"]) {
-  if (trend === "rising") return TrendingUp
-  if (trend === "falling") return TrendingDown
-  return Activity
+      <h2 className="section-h2">Daily counts &amp; export stop</h2>
+      <DailyActivityFigure analysis={analysis} selectedDay={selectedDay} onSelectDay={onSelectDay} />
+
+      <h2 className="section-h2">Time of week &amp; hour of day</h2>
+      <WeekdayAndHourlyFigures activity={activity} />
+
+      <NarrativeSection title="Pause story" section={analysis.narrative.sections.rhythm} guardrail={analysis.narrative.guardrail} />
+      <Caveat>
+        <p>{analysis.narrative.takeaways.rhythm.guardrail}</p>
+      </Caveat>
+    </>
+  )
 }

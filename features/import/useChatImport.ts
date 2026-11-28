@@ -9,6 +9,7 @@ import {
   type ChatMessage,
   type RelationshipRead,
 } from "@chatsense/core"
+import type { ReportClock } from "@/features/overview/readModel"
 import { DEMO_EXPORT_NAME, DEMO_EXPORT_TEXT } from "./demoExport"
 import { ImportError, isImportError, readWhatsAppExport } from "./readWhatsAppExport"
 
@@ -19,6 +20,7 @@ type ImportedReport = {
   relationshipRead: RelationshipRead
   messageCount: number
   sourceName: string
+  clock: ReportClock
 }
 
 export type ChatImportState = {
@@ -26,14 +28,20 @@ export type ChatImportState = {
   relationshipRead: RelationshipRead | null
   error: string | null
   isLoading: boolean
+  /** Name of the export being read right now, shown beside Cancel. */
+  loadingName: string
   messageCount: number
   sourceName: string
+  clock: ReportClock | null
 }
 
 export type ChatImportActions = {
   importFile(file: File): Promise<void>
+  importFromSource(name: string, read: () => Promise<File>): Promise<void>
   importDemo(): void
   setError(message: string | null): void
+  /** Discards the pending import. An open report and any error stay as they are. */
+  cancel(): void
   clear(): void
 }
 
@@ -64,67 +72,81 @@ export function getImportErrorMessage(error: unknown): string {
   return isImportError(error) ? error.message : IMPORT_FALLBACK_MESSAGE
 }
 
-function toReport(text: string, sourceName: string): ImportedReport {
-  const imported = analyzeImportedText(text)
+function toReport(text: string, sourceName: string, kind: ReportClock["kind"]): ImportedReport {
+  // The same clock is given to the core and kept, so the figure can say
+  // exactly when "elapsed since the last message" was measured.
+  const referenceNowMs = Date.now()
+  const imported = analyzeImportedText(text, referenceNowMs)
   return {
     analysis: imported.analysis,
     relationshipRead: imported.relationshipRead,
     messageCount: imported.messages.length,
     sourceName,
+    clock: { referenceNowMs, kind },
   }
 }
 
 export function useChatImport(onImported?: () => void): ChatImportState & ChatImportActions {
   const [report, setReport] = useState<ImportedReport | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
+  const [loadingName, setLoadingName] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // Each import and each clear takes a new ticket. A result whose ticket is no
-  // longer current (cleared, or superseded by a newer import) is discarded.
+  // Each import, cancel and clear takes a new ticket. A result whose ticket is
+  // no longer current (cleared, canceled, or superseded by a newer import) is
+  // discarded.
   const ticket = useRef(0)
 
-  const importFile = useCallback(
-    async (file: File) => {
+  const importFromSource = useCallback(
+    async (name: string, read: () => Promise<File>) => {
       const mine = ++ticket.current
-      setIsLoading(true)
+      setLoadingName(name)
       setError(null)
 
       try {
+        const file = await read()
+        if (mine !== ticket.current) return
         const text = await readWhatsAppExport(file)
         if (mine !== ticket.current) return
-        setReport(toReport(text, file.name))
+        setReport(toReport(text, file.name, "file"))
         onImported?.()
       } catch (err) {
         if (mine === ticket.current) setError(getImportErrorMessage(err))
       } finally {
-        if (mine === ticket.current) setIsLoading(false)
+        if (mine === ticket.current) setLoadingName(null)
       }
     },
     [onImported],
   )
+
+  const importFile = useCallback((file: File) => importFromSource(file.name, async () => file), [importFromSource])
 
   // The demo runs the exact same parse/analyze pipeline as a real import; the
   // only differences are the committed synthetic source text and the source
   // label shown in the header.
   const importDemo = useCallback(() => {
     const mine = ++ticket.current
-    setIsLoading(true)
+    setLoadingName(DEMO_EXPORT_NAME)
     setError(null)
 
     try {
-      setReport(toReport(DEMO_EXPORT_TEXT, DEMO_EXPORT_NAME))
+      setReport(toReport(DEMO_EXPORT_TEXT, DEMO_EXPORT_NAME, "demo"))
       onImported?.()
     } catch (err) {
-      setError(getImportErrorMessage(err))
+      if (mine === ticket.current) setError(getImportErrorMessage(err))
     } finally {
-      if (mine === ticket.current) setIsLoading(false)
+      if (mine === ticket.current) setLoadingName(null)
     }
   }, [onImported])
+
+  const cancel = useCallback(() => {
+    ticket.current += 1
+    setLoadingName(null)
+  }, [])
 
   const clear = useCallback(() => {
     ticket.current += 1
     setReport(null)
     setError(null)
-    setIsLoading(false)
+    setLoadingName(null)
   }, [])
 
   return {
@@ -132,11 +154,15 @@ export function useChatImport(onImported?: () => void): ChatImportState & ChatIm
     relationshipRead: report?.relationshipRead ?? null,
     error,
     importFile,
+    importFromSource,
     importDemo,
-    isLoading,
+    isLoading: loadingName !== null,
+    loadingName: loadingName ?? "",
     messageCount: report?.messageCount ?? 0,
     setError,
+    cancel,
     clear,
     sourceName: report?.sourceName ?? "",
+    clock: report?.clock ?? null,
   }
 }

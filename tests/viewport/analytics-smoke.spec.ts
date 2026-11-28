@@ -5,17 +5,17 @@ import { expect, test } from "@playwright/test"
 const FIXTURE = path.join(process.cwd(), "fixtures", "whatsapp", "stage4_increasing_initiation.txt")
 
 const TABS = [
-  { nav: "Overview", takeaway: "What to notice", rawMetrics: "At a glance" },
-  { nav: "Changes", takeaway: "Did the pattern move?", rawMetrics: "Changes over time" },
+  { nav: "Overview", takeaway: "What to notice", rawMetrics: "Observed reply-window rates" },
+  { nav: "Changes", takeaway: "Did the pattern move?", rawMetrics: "Notable shifts" },
   { nav: "People", takeaway: "Who kept contact alive?", rawMetrics: "Who contributes" },
-  { nav: "Rhythm", takeaway: "What silence looked like", rawMetrics: "Conversation rhythm" },
+  { nav: "Rhythm", takeaway: "What silence looked like", rawMetrics: "Ordered completed pauses" },
 ] as const
 
 test("onboarding explains the product and demo import reaches analysis", async ({ page }) => {
   await page.goto("/")
 
   // Onboarding content before any import.
-  await expect(page.getByRole("heading", { name: "ChatSense" })).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1, name: "See observable communication patterns from a WhatsApp export." })).toBeVisible()
   await expect(page.getByText("Choose WhatsApp export")).toBeVisible()
   await expect(page.getByText("Try demo export")).toBeVisible()
   await expect(page.getByText("What you'll see")).toBeVisible()
@@ -34,7 +34,8 @@ test("onboarding explains the product and demo import reaches analysis", async (
     await page.getByRole("tab", { name: tab.nav, exact: true }).click()
     await expect(page.getByText(tab.takeaway).first()).toBeVisible()
   }
-  await expect(page.getByText("Demo export (synthetic)", { exact: false })).toBeVisible()
+  // The source name appears in the top bar and, from 880px, in the desktop rail.
+  await expect(page.getByText("Demo export (synthetic)", { exact: false }).first()).toBeVisible()
 })
 
 test("all analytics tabs lead with a takeaway card and do not overflow", async ({ page }) => {
@@ -50,9 +51,9 @@ test("all analytics tabs lead with a takeaway card and do not overflow", async (
   // Stage 8A: the relationship-read hero card leads the first screen, above
   // the existing takeaway and raw analytics, with its evidence and inline
   // limitation visible without opening a technical report.
-  const hero = page.getByText("What this export shows")
+  const hero = page.locator('section[aria-label="Relationship read"]')
   await expect(hero).toBeVisible()
-  await expect(page.getByText("Counted in this export")).toBeVisible()
+  await expect(page.getByText("Observed evidence behind this read")).toBeVisible()
   const heroBox = await hero.boundingBox()
   const overviewTakeawayBox = await page.getByText("What to notice").first().boundingBox()
   expect(heroBox).not.toBeNull()
@@ -63,7 +64,7 @@ test("all analytics tabs lead with a takeaway card and do not overflow", async (
     await page.getByRole("tab", { name: tab.nav, exact: true }).click()
 
     const takeaway = page.getByText(tab.takeaway).first()
-    const rawMetrics = page.getByText(tab.rawMetrics, { exact: true }).first()
+    const rawMetrics = page.getByText(tab.rawMetrics).first()
     await expect(takeaway).toBeVisible()
     await expect(rawMetrics).toBeAttached()
 

@@ -1,39 +1,82 @@
-import { Eraser, MessagesSquare } from "lucide-react"
+"use client"
+
+import { useLayoutEffect, useRef } from "react"
 import { formatNumber } from "@/utils/formatting"
 
+/**
+ * Sticky top folio bar for phones and tablets. It carries the source, message
+ * count and the date the file stops, the current section, Back (when there is
+ * somewhere to go back to), the section switcher and Clear. No bottom bar: at
+ * 200% text a bottom bar would starve the reading area.
+ */
 export function AppHeader({
-  messageCount,
   sourceName,
+  messageCount,
+  stopDate,
+  title,
+  backLabel,
+  onBack,
+  onOpenSections,
   onClear,
 }: {
-  messageCount: number
   sourceName: string
+  messageCount: number
+  stopDate: string
+  title: string
+  backLabel: string | null
+  onBack: () => void
+  onOpenSections: () => void
   onClear: () => void
 }) {
-  const metadata = `${formatNumber(messageCount)} messages from ${sourceName}`
+  const headerRef = useRef<HTMLElement>(null)
+
+  // Publish the sticky header's real height so deep evidence jumps and
+  // keyboard focus clear the bar cleanly at 390px and at 200% large text.
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    const header = headerRef.current
+    if (!header) return
+
+    const syncOffset = () => {
+      const height = Math.ceil(header.getBoundingClientRect().height)
+      root.style.setProperty("--report-sticky-offset", height > 0 ? `${height + 8}px` : "0px")
+    }
+
+    syncOffset()
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(syncOffset) : null
+    observer?.observe(header)
+    window.addEventListener("resize", syncOffset)
+
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener("resize", syncOffset)
+      root.style.setProperty("--report-sticky-offset", "0px")
+    }
+  }, [backLabel, title])
 
   return (
-    <header className="border-b border-slate-200 bg-white px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] sm:px-5 md:pb-1.5 md:pt-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-[8px]">
-          <div className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-md bg-emerald-700 text-white">
-            <MessagesSquare className="h-[16px] w-[16px]" aria-hidden="true" />
-          </div>
-          <h1 className="min-w-0 text-lg font-bold">ChatSense</h1>
+    <header ref={headerRef} className="topbar">
+      <div className="topbar-left">
+        {backLabel ? (
+          <button type="button" className="btn-pill-ink topbar-btn" onClick={onBack}>
+            ← {backLabel}
+          </button>
+        ) : null}
+        <div className="topbar-meta">
+          <p className="kicker-loc" title={sourceName}>
+            <bdi>{sourceName}</bdi> · <span className="tnum">{formatNumber(messageCount)} msgs</span> · stops {stopDate}
+          </p>
+          <p className="top-title">{title}</p>
         </div>
-        <button
-          type="button"
-          onClick={onClear}
-          aria-label="Clear chat and return to import"
-          className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-        >
-          <Eraser className="h-4 w-4 shrink-0" aria-hidden="true" />
-          Clear chat
+      </div>
+      <div className="topbar-actions">
+        <button type="button" id="btn-open-sections-top" className="btn-pill topbar-btn" aria-haspopup="dialog" onClick={onOpenSections}>
+          All sections
+        </button>
+        <button type="button" className="btn-pill topbar-btn" aria-label="Clear chat and return to import" onClick={onClear}>
+          Clear
         </button>
       </div>
-      <p title={metadata} className="mt-2 line-clamp-2 md:mt-1 md:line-clamp-1 break-words text-xs leading-5 text-slate-500 [overflow-wrap:anywhere]">
-        {metadata}
-      </p>
     </header>
   )
 }

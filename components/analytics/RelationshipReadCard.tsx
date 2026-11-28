@@ -1,84 +1,98 @@
-import { Compass } from "lucide-react"
+import type { ReactNode } from "react"
 import type { RelationshipRead } from "@chatsense/core"
+import { Caveat } from "@/components/analytics/folio"
+import { ParticipantMark, type ParticipantTone } from "@/components/analytics/participants"
+import { REPORT_HEADING_ID } from "@/components/navigation/navigationTypes"
 
 const detailsLabel: Record<RelationshipRead["detailsSection"], string> = {
-  overview: "the summary below",
-  changes: "the Changes tab",
-  people: "the People tab",
-  rhythm: "the Rhythm tab",
+  overview: "Inspect observed counts below ↓",
+  changes: "Inspect period comparisons in Changes →",
+  people: "Inspect contact balance in People →",
+  rhythm: "Inspect pauses & quiet in Rhythm →",
 }
 
+export type ReadEvidenceItem = { text: string; tone: ParticipantTone | null }
+
 /**
- * Stage 8A hero card. Renders a precomputed relationship read; every value on
- * this card is calculated in @chatsense/core, never here.
- *
- * Every line is rem-sized (scales with text enlargement) and at least 4.5:1 on
- * white; claim and caveat text share one 14px/20px reading size. Block gaps and
- * vertical padding are tight so the longest frozen card's limitation is fully on
- * the desktop shell's first screen. The header wraps, so enlarged text stacks
- * the eyebrow and the pill instead of pushing the pill out of the card. The
- * frame is the same for every state. The confidence label states read strength
- * (Strong/Useful/Light read), not which state this is; the headline and
- * evidence say that.
+ * The Read: one answer-shaped statement, its state-matched figure, the counted
+ * evidence and the limitation, always on the first screen. The text comes from
+ * the core's RelationshipRead; where the elapsed-time wording is scoped to the
+ * file's cutoff, OverviewScreen passes that scoped text in. Nothing is
+ * calculated here.
  */
 export function RelationshipReadCard({
   read,
+  stateTag,
+  headline,
+  summary,
+  clockNote,
+  figure,
+  evidence,
+  questions,
   onOpenEvidence,
 }: {
   read: RelationshipRead
+  stateTag: string
+  headline: string
+  summary: string
+  clockNote?: ReactNode
+  figure: ReactNode
+  evidence: ReadEvidenceItem[]
+  questions: ReactNode
   onOpenEvidence: (section: RelationshipRead["detailsSection"]) => void
 }) {
   return (
-    <section
-      aria-label="Relationship read"
-      className="rounded-lg border border-l-4 border-slate-200 bg-white px-4 py-3 shadow-sm"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-        <p className="text-xs font-semibold text-emerald-800">
-          <Compass className="mr-1 inline h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-          What this export shows
-        </p>
-        <span className="rounded-xl bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-          {read.confidenceLabel}
-        </span>
+    <section aria-label="Relationship read">
+      <div className="read-meta-row">
+        <span>{stateTag}</span>
+        <span className={`conf-pill${read.confidence === "limited" ? " limited" : ""}`}>{read.confidenceLabel}</span>
       </div>
-      <h1 className="mt-2 break-words text-xl font-bold leading-7 text-slate-950">{read.headline}</h1>
-      <p className="mt-2 break-words text-sm leading-5 text-slate-600">{read.summary}</p>
+      {clockNote}
+      <h1 id={REPORT_HEADING_ID} className="read-h1" tabIndex={-1}>
+        {headline}
+      </h1>
+      <p className="read-summary">{summary}</p>
 
-      {read.evidence.length > 0 ? (
-        <>
-          <p className="mt-2 text-xs font-semibold text-slate-600">Counted in this export</p>
-          <ul className="mt-1 space-y-0.5">
-            {read.evidence.map((fact) => (
-              <li key={fact} className="flex gap-2 break-words text-sm leading-5 text-slate-600">
-                <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-slate-400" aria-hidden="true" />
-                <span className="min-w-0">{fact}</span>
+      {figure}
+
+      {evidence.length > 0 ? (
+        <div className="folio-card">
+          <div className="folio-row folio-row-head">
+            <strong className="muted small">Observed evidence behind this read</strong>
+          </div>
+          <ul className="evidence-list">
+            {evidence.map((item) => (
+              <li key={item.text} className="evidence-item">
+                <ParticipantMark tone={item.tone} />
+                <span>
+                  <bdi>{item.text}</bdi>
+                </span>
               </li>
             ))}
           </ul>
-        </>
+        </div>
       ) : null}
 
       {read.historicalNote ? (
-        <p className="mt-2 break-words border-l-2 border-slate-200 pl-3 text-sm leading-5 text-slate-600">
-          {read.historicalNote}
-        </p>
+        <Caveat>
+          <p>
+            <strong>Historical context:</strong> {read.historicalNote}
+          </p>
+        </Caveat>
       ) : null}
 
-      {read.stalenessNote ? (
-        <p className="mt-2 break-words text-sm leading-5 text-slate-600">{read.stalenessNote}</p>
-      ) : null}
+      {questions}
 
-      <p className="mt-2 break-words border-t border-slate-200 pt-2 text-sm leading-5 text-slate-700">
-        {read.limitation}
-      </p>
-      <button
-        type="button"
-        onClick={() => onOpenEvidence(read.detailsSection)}
-        className="mt-3 inline-block text-left text-sm font-semibold text-emerald-800 underline underline-offset-2"
-      >
-        See the evidence in {detailsLabel[read.detailsSection]}
-      </button>
+      <Caveat>
+        <p>{read.limitation}</p>
+        {read.stalenessNote ? <p className="caveat-muted">{read.stalenessNote}</p> : null}
+      </Caveat>
+
+      <div className="read-cta">
+        <button type="button" id="btn-read-details" className="btn-paper" onClick={() => onOpenEvidence(read.detailsSection)}>
+          <span>{detailsLabel[read.detailsSection]}</span>
+        </button>
+      </div>
     </section>
   )
 }

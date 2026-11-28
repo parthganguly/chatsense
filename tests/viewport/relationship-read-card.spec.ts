@@ -3,19 +3,20 @@ import path from "node:path"
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import type { RelationshipRead } from "@chatsense/core"
 
-// Stage 8A hero-card readability regression. Inputs are byte-for-byte copies of
-// the frozen P0 v1 synthetic stimuli (fixtures, expected reads, rendered card
-// text); see fixtures/stage8a-v1/README.md. No personal export is involved.
+// Quiet Chamber readability against the frozen Stage 8A reads. Its figures and
+// evidence paths are new, and its elapsed-time wording names the export cutoff.
+// The source fixtures and their original renders remain byte-for-byte intact.
 const DIR = path.join(process.cwd(), "tests", "viewport", "fixtures", "stage8a-v1")
 const CARD = 'section[aria-label="Relationship read"]'
+const EVIDENCE_BUTTON = "#btn-read-details"
 const CARDS: Array<{ id: string; frozenNowMs: number }> = JSON.parse(readFileSync(path.join(DIR, "cards.json"), "utf8"))
 const readOf = (id: string): RelationshipRead =>
   JSON.parse(readFileSync(path.join(DIR, `${id}.relationship-read.json`), "utf8"))
 
 // Body text that carries the read's claim or its limits.
 const bodyPieces = (read: RelationshipRead) => [
-  read.summary,
-  ...read.evidence,
+  ...(read.state === "unusual_silence" ? [] : [read.summary]),
+  ...read.evidence.filter((line) => read.state !== "unusual_silence" || !line.startsWith("No messages appear after ")),
   ...(read.historicalNote ? [read.historicalNote] : []),
   ...(read.stalenessNote ? [read.stalenessNote] : []),
   read.limitation,
@@ -38,6 +39,25 @@ async function importCard(page: Page, card: { id: string; frozenNowMs: number })
   await expect(section).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => document.fonts.ready)
   return section
+}
+
+async function expectScientificCopy(section: Locator, read: RelationshipRead) {
+  for (const piece of bodyPieces(read)) {
+    const evidence = piece === read.historicalNote
+      ? section.getByText(`Historical context: ${piece}`, { exact: true })
+      : section.getByText(piece, { exact: true }).first()
+    await expect(evidence).toBeVisible()
+  }
+  const heading = section.getByRole("heading", { level: 1 })
+  if (read.state === "unusual_silence") {
+    await expect(heading).toHaveText(/^Time since last exported message .+ exceeds earlier pauses in this file\.$/)
+    await expect(section.locator(".read-summary")).toContainText("Messages after the cutoff are outside this export.")
+    await expect(section.getByText(/This file contains no observations after its cutoff\./)).toBeVisible()
+  } else {
+    await expect(heading).toHaveText(read.headline)
+  }
+  await expect(section.getByText(read.confidenceLabel, { exact: true })).toBeVisible()
+  await expect(section.locator(EVIDENCE_BUTTON)).toHaveText(/^Inspect /)
 }
 
 interface TextRow {
@@ -87,7 +107,7 @@ function measure(section: Locator): Promise<TextRow[]> {
         .map((node) => node.textContent ?? "")
         .join("")
         .trim()
-      if (!text) continue
+      if (!text || !element.getClientRects().length) continue
       const style = getComputedStyle(element)
       const bg = backgroundOf(element)
       const fg = over(rgba(style.color), bg)
@@ -157,6 +177,10 @@ async function expectInsideCard(section: Locator, label: string) {
       escapes.push(`content box ${content.left}..${content.right} outside main/viewport`)
     }
     for (const element of card.querySelectorAll("*")) {
+      // The text equivalent is a keyboard-accessible local scroller. Its
+      // wrapper must stay inside the card while the table scrolls inside it.
+      const scroller = element.closest(".data-table-wrap")
+      if (scroller && scroller !== element) continue
       const rects = [element.getBoundingClientRect()]
       for (const node of element.childNodes) {
         if (node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) continue
@@ -190,7 +214,7 @@ async function expectInsideCard(section: Locator, label: string) {
  * 200% text a limitation can be taller than the scroll area on its own.)
  */
 async function expectEndReachable(page: Page, section: Locator, read: RelationshipRead, label: string) {
-  for (const target of [section.getByText(read.limitation, { exact: true }), section.getByRole("button")]) {
+  for (const target of [section.getByText(read.limitation, { exact: true }), section.locator(EVIDENCE_BUTTON)]) {
     for (const block of ["start", "end"] as const) {
       const visible = await target.evaluate((element, edge) => {
         element.scrollIntoView({ block: edge })
@@ -208,16 +232,12 @@ async function expectEndReachable(page: Page, section: Locator, read: Relationsh
 for (const card of CARDS) {
   const read = readOf(card.id)
 
-  test(`${card.id}: frozen text renders verbatim and every line is readable`, async ({ page }) => {
+  test(`${card.id}: frozen scientific claims render with the approved cutoff wording and remain readable`, async ({ page }) => {
     const section = await importCard(page, card)
     const label = `${card.id} @${page.viewportSize()!.width}px`
 
-    // Scientific copy is untouched: the card's text equals the frozen v1 capture.
-    expect(await section.innerText()).toBe(readFileSync(path.join(DIR, `${card.id}.card.innerText.txt`), "utf8"))
+    await expectScientificCopy(section, read)
     const rows = await measure(section)
-    rowFor(rows, read.headline)
-    rowFor(rows, read.confidenceLabel)
-    await expect(section.getByRole("button")).toHaveText(/^See the evidence in /)
 
     expectReadable(rows, read, label)
     await expectNoHorizontalOverflow(page, section, label)
@@ -232,23 +252,25 @@ for (const card of CARDS) {
   test(`${card.id}: 200% text size doubles every line without loss`, async ({ page }) => {
     const section = await importCard(page, card)
     const before = await measure(section)
+    const textBefore = await section.innerText()
     // Text-only enlargement (WCAG 1.4.4): raise the root font size. Device
     // pixel ratio alone is not text zoom; px-sized text would not grow here.
     await page.evaluate(() => {
       document.documentElement.style.fontSize = "200%"
     })
     const after = await measure(section)
+    expect(await section.innerText()).toBe(textBefore)
     expect(after.map((row) => row.text)).toEqual(before.map((row) => row.text))
     after.forEach((row, index) => {
       expect.soft(row.fontSize, `did not double: ${row.text}`).toBeCloseTo(before[index].fontSize * 2, 0)
     })
-    expect(await section.innerText()).toBe(readFileSync(path.join(DIR, `${card.id}.card.innerText.txt`), "utf8"))
+    await expectScientificCopy(section, read)
     await expectNoHorizontalOverflow(page, section, `${card.id} 200% text`)
     await expectEndReachable(page, section, read, `${card.id} 200% text`)
 
     // Both at once: 320 CSS px reflow with 200% text.
     await page.setViewportSize({ width: 320, height: 640 })
-    expect(await section.innerText()).toBe(readFileSync(path.join(DIR, `${card.id}.card.innerText.txt`), "utf8"))
+    await expectScientificCopy(section, read)
     await expectNoHorizontalOverflow(page, section, `${card.id} 320px + 200% text`)
     await expectEndReachable(page, section, read, `${card.id} 320px + 200% text`)
   })
@@ -257,7 +279,7 @@ for (const card of CARDS) {
 test.describe("single-viewport checks", () => {
   test.skip(({ viewport }) => viewport?.width !== 390, "viewport-independent; run once (phone-390x844)")
 
-  test("desktop 1280x1000: readable, end reachable, card within an 800px display", async ({ browser }) => {
+  test("desktop 1280x1000: first-frame read and accessible evidence below it", async ({ browser }) => {
     for (const card of CARDS) {
       const context = await browser.newContext({
         viewport: { width: 1280, height: 1000 },
@@ -270,34 +292,9 @@ test.describe("single-viewport checks", () => {
       const read = readOf(card.id)
       expectReadable(await measure(section), read, `${card.id} desktop`)
       await expectNoHorizontalOverflow(page, section, `${card.id} desktop`)
-      // First frame, no scrolling: the card from its top through the last line
-      // of the limitation is inside the shell's scroll area with clearance
-      // above the nav, and that last line is actually painted (not covered).
-      // The details link below it may need a scroll (reported, not asserted).
-      const frame = await section.getByText(read.limitation, { exact: true }).evaluate((element) => {
-        const main = element.closest("main")!
-        const range = document.createRange()
-        range.selectNodeContents(element)
-        const lines = [...range.getClientRects()]
-        const last = lines[lines.length - 1]
-        const hit = document.elementFromPoint(last.left + 4, last.top + last.height / 2)
-        return {
-          scrollTop: main.scrollTop,
-          mainTop: main.getBoundingClientRect().top,
-          mainBottom: main.getBoundingClientRect().bottom,
-          cardTop: element.parentElement!.getBoundingClientRect().top,
-          lastLineBottom: last.bottom,
-          lastLinePainted: hit !== null && element.contains(hit),
-        }
-      })
-      expect(frame.scrollTop).toBe(0)
-      expect(frame.cardTop, `${card.id}: card top above scroll area`).toBeGreaterThanOrEqual(frame.mainTop)
-      expect
-        .soft(frame.lastLineBottom + 8, `${card.id}: limitation's last line (bottom ${frame.lastLineBottom}) not 8px clear of nav at ${frame.mainBottom}`)
-        .toBeLessThanOrEqual(frame.mainBottom)
-      expect.soft(frame.lastLinePainted, `${card.id}: limitation's last line covered`).toBe(true)
-      // A whole-card stimulus image must still fit an 800px display.
-      expect((await section.boundingBox())!.height, `${card.id}: card taller than 800px`).toBeLessThanOrEqual(800)
+      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+      await expect(section.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 })
+      await expect(section.locator(".read-summary")).toBeInViewport({ ratio: 1 })
       await expectEndReachable(page, section, read, `${card.id} desktop`)
       await context.close()
     }
@@ -341,7 +338,7 @@ test.describe("single-viewport checks", () => {
   test("keyboard reaches the details link with a visible focus ring and it activates", async ({ page }) => {
     const card = CARDS[0]
     const section = await importCard(page, card)
-    const link = section.getByRole("button")
+    const link = section.locator(EVIDENCE_BUTTON)
     for (let presses = 0; presses < 40; presses += 1) {
       await page.keyboard.press("Tab")
       if (await link.evaluate((element) => element === document.activeElement)) break
@@ -363,7 +360,7 @@ test.describe("single-viewport checks", () => {
     await page.keyboard.press("Enter")
     // The button routes by state (card 1 names the Changes tab) and focuses its evidence heading.
     await expect(page.getByRole("tab", { name: "Changes", exact: true })).toHaveAttribute("aria-selected", "true")
-    await expect(page.locator("#changes-narrative-heading")).toBeFocused()
-    await expect(page.locator("#changes-narrative-heading")).toBeInViewport()
+    await expect(page.locator("#view-heading")).toBeFocused()
+    await expect(page.locator("#view-heading")).toBeInViewport()
   })
 })

@@ -1,135 +1,239 @@
 "use client"
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { AlertCircle } from "lucide-react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { AppHeader } from "@/components/navigation/AppHeader"
-import { BottomNav, REPORT_PANEL_ID, tabButtonId } from "@/components/navigation/BottomNav"
-import type { ReportTab } from "@/components/navigation/navigationTypes"
+import { ChapterTabs, REPORT_PANEL_ID, tabButtonId } from "@/components/navigation/ChapterTabs"
+import { DesktopRail } from "@/components/navigation/DesktopRail"
+import {
+  FORECASTING_ID,
+  REPORT_HEADING_ID,
+  REPORT_TABS,
+  tabLabel,
+  type EvidenceJump,
+  type ReportTab,
+} from "@/components/navigation/navigationTypes"
+import { SectionsDialog } from "@/components/navigation/SectionsDialog"
+import { useReportNavigation } from "@/components/navigation/useReportNavigation"
 import { ChangesScreen } from "@/features/changes/ChangesScreen"
 import { ImportScreen } from "@/features/import/ImportScreen"
+import { ImportError, WHATSAPP_EXPORT_ACCEPT } from "@/features/import/readWhatsAppExport"
 import { useChatImport } from "@/features/import/useChatImport"
 import { OverviewScreen } from "@/features/overview/OverviewScreen"
 import { PeopleScreen } from "@/features/people/PeopleScreen"
 import { RhythmScreen } from "@/features/rhythm/RhythmScreen"
-import { subscribeToSharedFileBridge } from "@/platform/android/sharedFileBridge"
+import { sharedFileErrorMessage, subscribeToSharedFileBridge } from "@/platform/android/sharedFileBridge"
+import { formatDate, formatDateRange } from "@/utils/formatting"
 
-const NO_SCROLL: Record<ReportTab, number> = { overview: 0, changes: 0, rhythm: 0, people: 0 }
-
-// Heading that holds the evidence each hero state points at.
-const evidenceHeadingId = (tab: ReportTab) => (tab === "overview" ? "narrative-heading" : `${tab}-narrative-heading`)
+const focusSoon = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus({ preventScroll: true }))
 
 export default function ChatSenseApp() {
-  const [tab, setTab] = useState<ReportTab>("overview")
-  const [evidenceRequest, setEvidenceRequest] = useState<{ tab: ReportTab; count: number } | null>(null)
-  const [returnedToImport, setReturnedToImport] = useState(false)
-  const panelRef = useRef<HTMLDivElement>(null)
-  const scrollOffsets = useRef({ ...NO_SCROLL })
+  const nav = useReportNavigation()
+  const [selectedDay, setSelectedDay] = useState<string | null>(null)
+  const [importFocus, setImportFocus] = useState(0)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
+  // Must stay stable: the import actions and bridge subscription depend on it.
+  const { reset } = nav
   const handleImported = useCallback(() => {
-    scrollOffsets.current = { ...NO_SCROLL }
-    setEvidenceRequest(null)
-    setReturnedToImport(false)
-    setTab("overview")
-  }, [])
-  const { analysis, relationshipRead, error, importFile, importDemo, isLoading, messageCount, setError, clear, sourceName } =
+    reset(true)
+    setSelectedDay(null)
+  }, [reset])
+  const { analysis, relationshipRead, clock, error, importFile, importFromSource, importDemo, isLoading, loadingName, messageCount, setError, cancel, clear, sourceName } =
     useChatImport(handleImported)
 
+  // The shared-file listener lives at the root for the app's whole lifetime, so a
+  // share is received whether a report is open or not.
   useEffect(() => {
     return subscribeToSharedFileBridge({
-      onFile: (file) => importFile(file),
+      onFile: (name, read) => importFromSource(name, async () => {
+        try {
+          return await read()
+        } catch (error) {
+          throw new ImportError(sharedFileErrorMessage(error instanceof Error ? { code: error.message } : {}))
+        }
+      }),
       onError: setError,
     })
-  }, [importFile, setError])
+  }, [importFromSource, setError])
 
-  // Each tab keeps only its own offset: save the outgoing one, restore the incoming one.
-  useLayoutEffect(() => {
-    const main = panelRef.current
-    if (main) main.scrollTop = scrollOffsets.current[tab]
-  }, [tab, analysis])
-
-  useLayoutEffect(() => {
-    if (!evidenceRequest) return
-    const heading = document.getElementById(evidenceHeadingId(evidenceRequest.tab))
-    if (!heading) return
-    if (evidenceRequest.tab === "overview") {
-      heading.scrollIntoView({ block: "start" })
-      heading.focus({ preventScroll: true })
-    } else {
-      heading.focus()
-    }
-  }, [evidenceRequest])
-
-  const selectTab = (next: ReportTab) => {
-    if (next === tab) return
-    if (panelRef.current) scrollOffsets.current[tab] = panelRef.current.scrollTop
-    setTab(next)
-  }
-
-  const openEvidence = (section: ReportTab) => {
-    if (panelRef.current) scrollOffsets.current[tab] = panelRef.current.scrollTop
-    if (section !== "overview") scrollOffsets.current[section] = 0
-    setTab(section)
-    setEvidenceRequest((previous) => ({ tab: section, count: (previous?.count ?? 0) + 1 }))
-  }
+  const openPicker = () => fileInputRef.current?.click()
+  const fileInput = (
+    <input
+      ref={fileInputRef}
+      type="file"
+      accept={WHATSAPP_EXPORT_ACCEPT}
+      hidden
+      tabIndex={-1}
+      aria-hidden="true"
+      onChange={(event) => {
+        const input = event.target
+        const file = input.files?.[0]
+        // Clear after taking the file so choosing the same file again fires onChange.
+        input.value = ""
+        if (file) void importFile(file)
+      }}
+    />
+  )
 
   const clearChat = () => {
-    scrollOffsets.current = { ...NO_SCROLL }
-    setEvidenceRequest(null)
-    setTab("overview")
-    setReturnedToImport(true)
+    reset(false)
     clear()
+    setSelectedDay(null)
+    setImportFocus((count) => count + 1)
   }
 
-  if (!analysis) {
+  const cancelImport = () => {
+    cancel()
+    // The Cancel button is about to unmount; keep focus somewhere meaningful.
+    if (analysis) focusSoon(REPORT_HEADING_ID)
+    else setImportFocus((count) => count + 1)
+  }
+
+  if (!analysis || !relationshipRead || !clock) {
     return (
-      <ImportScreen
-        error={error}
-        isLoading={isLoading}
-        focusHeading={returnedToImport}
-        onFileUpload={(file) => void importFile(file)}
-        onDemoImport={importDemo}
-      />
+      <>
+        {fileInput}
+        <ImportScreen
+          error={error}
+          isLoading={isLoading}
+          loadingName={loadingName}
+          focusNonce={importFocus}
+          onChooseFile={openPicker}
+          onDemoImport={importDemo}
+          onCancel={cancelImport}
+          onDismissError={() => {
+            setError(null)
+            setImportFocus((count) => count + 1)
+          }}
+        />
+      </>
     )
   }
 
+  const { view } = nav
+  const { overview } = analysis
+  const stopDate = formatDate(overview.endedAt, { includeYear: false })
+  const backLabel = view.depth > 0 ? view.backLabel : null
+  const nextTab = REPORT_TABS[(REPORT_TABS.findIndex((tab) => tab.id === view.dest) + 1) % REPORT_TABS.length]
+  const selectTab = (tab: ReportTab) => {
+    if (tab !== view.dest) nav.go(tab)
+  }
+  const jump = (target: EvidenceJump) =>
+    nav.go(target.dest, { targetId: target.targetId, triggerId: target.triggerId, mode: target.mode })
+  const goForecast = () => nav.go("changes", { targetId: FORECASTING_ID })
+  const selectDay = (day: string, focusId: string) => {
+    setSelectedDay(day)
+    focusSoon(focusId)
+  }
+
   return (
-    <div className="flex h-full flex-col bg-[#f8faf8] text-slate-900">
-      <AppHeader messageCount={messageCount} sourceName={sourceName} onClear={clearChat} />
-      <div id="report-error-alert" role="alert" aria-live="assertive" aria-atomic="true">
-        {error && (
-          <div className="flex items-start gap-3 border-b border-red-200 bg-red-50 px-5 py-3 text-sm text-red-700">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 flex-1 break-words">{error}</span>
-            <button
-              type="button"
-              onClick={() => setError(null)}
-              aria-label="Dismiss import error"
-              className="min-h-[44px] shrink-0 rounded-md px-2 font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
-            >
-              Dismiss
-            </button>
+    <>
+      {fileInput}
+      <div className="report-layout">
+        <AppHeader
+          sourceName={sourceName}
+          messageCount={messageCount}
+          stopDate={stopDate}
+          title={tabLabel(view.dest)}
+          backLabel={backLabel}
+          onBack={nav.back}
+          onOpenSections={() => nav.openSheet("btn-open-sections-top")}
+          onClear={clearChat}
+        />
+        <DesktopRail
+          sourceName={sourceName}
+          messageCount={messageCount}
+          participantCount={overview.participantCount}
+          span={formatDateRange(overview.startedAt, overview.endedAt, { includeYear: true })}
+          activeTab={view.dest}
+          onSelect={selectTab}
+          onForecast={goForecast}
+          onClear={clearChat}
+        />
+
+        <main id="main-content" className="report-main">
+          {isLoading ? (
+            <div className="status-card" role="status">
+              <div className="loading-row">
+                <div className="spinner" aria-hidden="true" />
+                <div className="loading-text">
+                  <div className="strong">Opening new export locally…</div>
+                  <div className="folio-sub break-any">
+                    <bdi>{loadingName}</bdi>
+                  </div>
+                </div>
+                <button type="button" className="btn-pill" onClick={cancelImport}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          <div id="report-error-alert" role="alert" aria-live="assertive" aria-atomic="true">
+            {error ? (
+              <div className="error-banner">
+                <div className="error-banner-head">
+                  <strong>Incoming export could not be opened</strong>
+                  <button
+                    type="button"
+                    className="btn-pill btn-compact"
+                    aria-label="Dismiss import error"
+                    onClick={() => {
+                      setError(null)
+                      focusSoon(REPORT_HEADING_ID)
+                    }}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+                <p>{error}</p>
+                <p className="folio-sub kept-note">
+                  Your current report for <bdi>{sourceName}</bdi> has been kept intact.
+                </p>
+                <div className="error-actions">
+                  <button type="button" className="btn-pill-ink" onClick={openPicker}>
+                    Choose another file
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
-        )}
+
+          <ChapterTabs activeTab={view.dest} onSelect={selectTab} />
+
+          <div id={REPORT_PANEL_ID} role="tabpanel" aria-labelledby={tabButtonId(view.dest)} tabIndex={0}>
+            {view.dest === "overview" && <OverviewScreen analysis={analysis} relationshipRead={relationshipRead} clock={clock} onJump={jump} />}
+            {view.dest === "changes" && <ChangesScreen analysis={analysis} mode={view.mode} onModeChange={nav.setMode} />}
+            {view.dest === "people" && <PeopleScreen analysis={analysis} />}
+            {view.dest === "rhythm" && (
+              <RhythmScreen analysis={analysis} relationshipRead={relationshipRead} clock={clock} selectedDay={selectedDay} onSelectDay={selectDay} />
+            )}
+          </div>
+
+          <nav className="end-nav" aria-label="Continue reading">
+            <button type="button" id="btn-open-sections-end" className="btn-pill" aria-haspopup="dialog" onClick={() => nav.openSheet("btn-open-sections-end")}>
+              All sections
+            </button>
+            <button type="button" className="btn-pill-ink" onClick={() => nav.go(nextTab.id)}>
+              Next: {nextTab.label} →
+            </button>
+          </nav>
+        </main>
       </div>
-      {/* Tabs precede the panel in DOM order (Tab from a tab enters the panel); BottomNav sits last visually. */}
-      <BottomNav activeTab={tab} setActiveTab={selectTab} />
-      <main className="min-h-0 flex-1">
-        <div
-          ref={panelRef}
-          id={REPORT_PANEL_ID}
-          role="tabpanel"
-          tabIndex={0}
-          aria-labelledby={tabButtonId(tab)}
-          className="h-full overflow-y-auto focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-700"
-        >
-          {tab === "overview" && (
-            <OverviewScreen analysis={analysis} relationshipRead={relationshipRead} onOpenEvidence={openEvidence} />
-          )}
-          {tab === "changes" && <ChangesScreen analysis={analysis} />}
-          {tab === "rhythm" && <RhythmScreen analysis={analysis} />}
-          {tab === "people" && <PeopleScreen analysis={analysis} />}
-        </div>
-      </main>
-    </div>
+
+      <SectionsDialog
+        open={view.sheet}
+        onOpenChange={(open) => {
+          if (!open) nav.back()
+        }}
+        activeTab={view.dest}
+        onSelect={selectTab}
+        onForecast={goForecast}
+        onClear={clearChat}
+      />
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {nav.announcement}
+      </div>
+    </>
   )
 }
