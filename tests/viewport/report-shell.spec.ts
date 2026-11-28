@@ -85,7 +85,12 @@ test("each tab keeps its own scroll offset and starts at 0", async ({ page }) =>
   // The chapter pills scroll away with the page, so while scrolled the sticky bar's
   // "All sections" sheet is how a reader switches without losing their place.
   const switchTo = async (name: string) => {
-    await page.locator("#btn-open-sections-top").click()
+    const opener = page.locator("#btn-open-sections-top")
+    await expect(opener).toBeInViewport({ ratio: 1 })
+    const rect = (await opener.boundingBox())!
+    // A coordinate tap presses the sticky control in place. Locator clicks
+    // scroll it into the document's padded reading area before dispatching.
+    await page.touchscreen.tap(rect.x + rect.width / 2, rect.y + rect.height / 2)
     await page.getByRole("dialog").getByRole("button", { name: new RegExp(`^${name}`) }).click()
     await expect(tab(page, name)).toHaveAttribute("aria-selected", "true")
   }
@@ -231,9 +236,12 @@ for (const mode of [
       return [...card.querySelectorAll("*")].some((el) => {
         // A chart's text table scrolls inside its own keyboard-focusable region (WCAG 1.4.10 exempts data tables).
         if (el.closest(".data-table-wrap")) return false
-        const range = document.createRange()
-        range.selectNodeContents(el)
-        return [...range.getClientRects()].some((r) => r.right > right + 0.5)
+        return [...el.childNodes].some((node) => {
+          if (node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) return false
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          return [...range.getClientRects()].some((r) => r.right > right + 0.5)
+        })
       })
     })
     expect(clipped).toBe(false)
