@@ -5,6 +5,7 @@ import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 
 import androidx.activity.OnBackPressedCallback;
@@ -23,7 +24,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(SharedFilePlugin.class);
         super.onCreate(savedInstanceState);
-        applySystemBars();
+        applyAppearance();
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
@@ -46,13 +47,18 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        applySystemBars();
+        applyAppearance();
     }
 
-    @SuppressWarnings("deprecation") // Set actual bar colors when edge-to-edge is off on older Android.
-    private void applySystemBars() {
+    @SuppressWarnings("deprecation") // Legacy WebView and bars use platform appearance APIs before Android 13 and 15.
+    private void applyAppearance() {
         boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
             == Configuration.UI_MODE_NIGHT_YES;
+        if (getBridge() != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+            && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            // Older WebViews use Force Dark to opt into the document's authored dark color scheme.
+            getBridge().getWebView().getSettings().setForceDark(night ? WebSettings.FORCE_DARK_ON : WebSettings.FORCE_DARK_OFF);
+        }
         WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         bars.setAppearanceLightStatusBars(!night);
         bars.setAppearanceLightNavigationBars(!night);

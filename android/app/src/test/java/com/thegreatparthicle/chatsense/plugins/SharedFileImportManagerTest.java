@@ -15,6 +15,7 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 
 public class SharedFileImportManagerTest {
@@ -38,6 +39,10 @@ public class SharedFileImportManagerTest {
         assertEquals(5, result.file.sizeBytes);
         assertTrue(result.file.file.exists());
         assertTrue(result.file.file.getName().endsWith("-WhatsApp Chat.txt"));
+        String uri = result.file.localFileUri();
+        assertTrue(uri.startsWith("file:///"));
+        assertTrue(uri.endsWith("-WhatsApp%20Chat.txt"));
+        assertEquals(result.file.file, new File(URI.create(uri)));
     }
 
     @Test
