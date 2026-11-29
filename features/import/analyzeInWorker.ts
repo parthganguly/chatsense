@@ -1,5 +1,12 @@
+import { Capacitor } from "@capacitor/core"
 import { analyzeReport, IMPORT_FALLBACK_MESSAGE, type AnalysisRequest, type AnalysisResult, type ReportAnalysis } from "./analyzeImport"
 import { ImportError } from "./readWhatsAppExport"
+
+function usesLegacyAndroidWebView(): boolean {
+  if (Capacitor.getPlatform() !== "android") return false
+  const chromiumVersion = navigator.userAgent.match(/\bChrome\/(\d+)/)
+  return chromiumVersion !== null && Number(chromiumVersion[1]) <= 83
+}
 
 export function analyzeInWorker(request: AnalysisRequest, signal: AbortSignal): Promise<ReportAnalysis> {
   return new Promise((resolve, reject) => {
@@ -8,8 +15,8 @@ export function analyzeInWorker(request: AnalysisRequest, signal: AbortSignal): 
       return
     }
 
-    // Some older Android WebViews can load the app but fail to load its
-    // bundled worker. Keep their existing import path available.
+    // The stock Android 11 WebView accepts direct imports but does not
+    // reliably return their worker result. Keep its original analysis path.
     const analyzeOnCurrentThread = () => {
       if (signal.aborted) {
         reject(signal.reason)
@@ -20,6 +27,10 @@ export function analyzeInWorker(request: AnalysisRequest, signal: AbortSignal): 
       } catch (error) {
         reject(error)
       }
+    }
+    if (usesLegacyAndroidWebView()) {
+      analyzeOnCurrentThread()
+      return
     }
     let worker: Worker
     try {
