@@ -1623,9 +1623,8 @@ details.fold[open] summary::after {
 
 /* Moved focus (evidence jumps, Back, Clear) stays visible on the heading it
    lands on: the R44 report-shell regression asserts a non-"none" outline there.
-   A thin, offset ring keeps it quiet next to the serif headline. */
-[tabindex="-1"]:focus,
-[tabindex="-1"]:focus-visible {
+   Keep :focus separate because older WebViews drop rules with :focus-visible. */
+[tabindex="-1"]:focus {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
   border-radius: 4px;
