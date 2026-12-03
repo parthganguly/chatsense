@@ -99,8 +99,8 @@ repeatable workflow, manual backfill procedure, verification commands, and
 release safety rules are documented in `docs/release-debug-apks.md`.
 
 `.github/workflows/release-debug-apk.yml` builds and publishes a debug APK on
-pushes to `main` or manual dispatch, after the Node and Android verification
-gates pass. These APKs are not production-ready and are not Play Store signed.
+manual dispatch after owner approval and the Node and Android verification
+gates. These APKs are not production-ready and are not Play Store signed.
 Maestro remains local device QA rather than a GitHub-hosted runner step.
 
 Never commit APKs or checksum outputs. Never attach personal exports,
@@ -130,7 +130,7 @@ passes on this trusted repository do not need it.
 - `npm run test:mobile:maestro` — Maestro flow on a connected device (needs
   Maestro installed and the fixture imported).
 - `.github/workflows/release-debug-apk.yml` — verify, assemble, checksum, and
-  publish a GitHub debug APK pre-release from `main` or manual dispatch.
+  publish a GitHub debug APK pre-release through manual dispatch.
 - `npm run test:product-smoke` — every safe machine-local check in one
   command: lint, typecheck, unit/narrative/takeaway tests, parity, build, and
   the viewport suite.
