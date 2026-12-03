@@ -52,6 +52,20 @@ test("the export cutoff date jumps to the daily inspector and Back returns", asy
   await expect(cutoff).toBeFocused()
 })
 
+test("replacing an export refreshes the cutoff button accessibility node", async ({ page }) => {
+  await page.clock.setFixedTime(FROZEN_NOW_MS)
+  await page.goto("/")
+  const input = page.locator("input[type=file]")
+  const cutoff = page.locator("#btn-boundary-stop")
+  await input.setInputFiles(FIXTURE)
+  await expect(cutoff).toHaveAccessibleName("File stops May 7")
+  const originalButton = await cutoff.evaluateHandle((button) => button)
+
+  await input.setInputFiles(path.join(path.dirname(FIXTURE), "s8a-v1-c2-carried-balanced.txt"))
+  await expect(cutoff).toHaveAccessibleName("File stops Mar 29")
+  expect(await originalButton.evaluate((button) => button.isConnected)).toBe(false)
+})
+
 for (const scheme of [
   { name: "light", colorScheme: "light", background: "rgb(245, 243, 238)" },
   { name: "dark", colorScheme: "dark", background: "rgb(21, 20, 18)" },

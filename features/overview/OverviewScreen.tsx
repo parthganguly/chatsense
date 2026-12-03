@@ -224,7 +224,9 @@ export function OverviewScreen({
           <strong>{formatDateRange(overview.startedAt, overview.endedAt, { includeYear: true })}</strong> · {formatNumber(overview.messageCount)} msgs ·{" "}
           {formatNumber(overview.activeDays)} of {formatNumber(spanDays)} active {spanDays === 1 ? "day" : "days"}
         </span>
+        {/* Give legacy WebViews a fresh accessibility node when the cutoff changes. */}
         <button
+          key={stopDate}
           type="button"
           id="btn-boundary-stop"
           className="boundary-stop"
