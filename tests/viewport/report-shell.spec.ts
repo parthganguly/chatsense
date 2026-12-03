@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import path from "node:path"
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 
 // R2 #44 report-shell regression: evidence routing + focus, per-tab scroll,
 // roving tabs, 320px/200% reflow, Clear chat, import errors, warm-share banner.
@@ -29,6 +29,16 @@ const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: t
 const scrollTop = (page: Page) => page.evaluate(() => window.scrollY)
 const setScroll = (page: Page, top: number) => page.evaluate((value) => window.scrollTo(0, value), top)
 const activeId = (page: Page) => page.evaluate(() => document.activeElement?.id ?? "")
+
+async function expectTouchTarget(control: Locator) {
+  await expect(control).toBeVisible()
+  const { width, height } = await control.evaluate((element) => {
+    const box = element.getBoundingClientRect()
+    return { width: box.width, height: box.height }
+  })
+  expect(width, "touch target width in CSS pixels").toBeGreaterThanOrEqual(44)
+  expect(height, "touch target height in CSS pixels").toBeGreaterThanOrEqual(44)
+}
 
 async function importCard(page: Page, card: { id: string; frozenNowMs: number }) {
   await page.clock.setFixedTime(card.frozenNowMs)
@@ -325,7 +335,14 @@ test("onboarding error is announced, input resets, same file can retry", async (
   const bad = { name: "notes.png", mimeType: "image/png", buffer: Buffer.from("not a chat") }
   await page.locator("input[type=file]").setInputFiles(bad)
   await expect(alert).not.toHaveText("")
+  const dismiss = alert.getByRole("button", { name: "Dismiss", exact: true })
+  await expectTouchTarget(dismiss)
+  await expectTouchTarget(alert.getByRole("button", { name: "Select another file" }))
+  await expectTouchTarget(alert.getByRole("button", { name: "Try demo export" }))
   expect(await page.locator("input[type=file]").inputValue()).toBe("")
+  await dismiss.click()
+  await expect(alert).toHaveText("")
+  await expect(page.getByRole("heading", { level: 1, name: IMPORT_HEADING })).toBeFocused()
   await page.locator("input[type=file]").setInputFiles(bad)
   await expect(alert).not.toHaveText("")
   expect(await page.evaluate(() => (window as unknown as { changes: number }).changes)).toBe(2)
@@ -371,6 +388,8 @@ test("warm-share failure shows a dismissible banner and keeps the report", async
   await expect(page.locator('section[aria-label="Relationship read"]')).toBeVisible()
   const dismiss = alert.getByRole("button", { name: "Dismiss import error" })
   await expect(dismiss).toHaveText("Dismiss")
+  await expectTouchTarget(dismiss)
+  await expectTouchTarget(alert.getByRole("button", { name: "Choose another file" }))
   const order = await page.evaluate(() => {
     const banner = document.querySelector("#report-error-alert")!.getBoundingClientRect()
     return { bannerTop: banner.top, headerBottom: document.querySelector("header")!.getBoundingClientRect().bottom }
@@ -378,6 +397,7 @@ test("warm-share failure shows a dismissible banner and keeps the report", async
   expect(order.bannerTop).toBeGreaterThanOrEqual(order.headerBottom - 1)
   await dismiss.click()
   await expect(alert).toHaveText("")
+  await expect(page.locator("#view-heading")).toBeFocused()
   await expect(tab(page, "Overview")).toBeVisible()
 
   await emit()

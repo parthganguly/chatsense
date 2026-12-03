@@ -1654,7 +1654,7 @@ details.fold[open] summary::after {
 .person-name { display: flex; align-items: center; gap: 8px; }
 .person-name strong { font-size: 1rem; }
 
-.btn-compact { min-height: 40px; padding: 4px 12px; font-size: 0.8125rem; }
+.btn-compact { padding: 4px 12px; font-size: 0.8125rem; }
 .folio-recessed { background: var(--recess); border-style: dashed; border-color: var(--rule-strong); }
 .folio-row-head { background: var(--bg); }
 .folio-row-block { display: block; }
