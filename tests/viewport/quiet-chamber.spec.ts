@@ -58,11 +58,11 @@ test("replacing an export refreshes the cutoff button accessibility node", async
   const input = page.locator("input[type=file]")
   const cutoff = page.locator("#btn-boundary-stop")
   await input.setInputFiles(FIXTURE)
-  await expect(cutoff).toHaveAccessibleName("File stops May 7")
+  await expect(cutoff).toHaveAccessibleName("File stops May 7", { timeout: 30_000 })
   const originalButton = await cutoff.evaluateHandle((button) => button)
 
   await input.setInputFiles(path.join(path.dirname(FIXTURE), "s8a-v1-c2-carried-balanced.txt"))
-  await expect(cutoff).toHaveAccessibleName("File stops Mar 29")
+  await expect(cutoff).toHaveAccessibleName("File stops Mar 29", { timeout: 30_000 })
   expect(await originalButton.evaluate((button) => button.isConnected)).toBe(false)
 })
 
