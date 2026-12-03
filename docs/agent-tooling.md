@@ -20,11 +20,12 @@ excluded. The output lives under `artifacts/`, which is gitignored — never
 commit a packed context, and never pack a directory containing a personal
 export.
 
-## Fable / Codex — implementation agents
+## Engineering agents
 
-Product implementation passes (Stage 6, 6.1, 6.2) are driven by a coding agent
-(Claude Fable / Codex) working directly in this repository. Ground rules for
-any agent pass:
+Start with the [standing engineering policy](governance/model-council.md) and
+the current handoff in [Issue #23](https://github.com/parthganguly/chatsense/issues/23).
+The policy governs model routing, verification and owner approvals. Ground
+rules for any agent pass:
 
 - read `docs/runtime_boundaries.md` and `contracts/behavioral_contract.json`
   first; the safety boundaries are non-negotiable;
