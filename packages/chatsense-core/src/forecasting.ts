@@ -257,8 +257,15 @@ export interface ForecastingResearchReport {
   safety: typeof FORECASTING_SAFETY_WORDING
 }
 
+interface ReplyContext {
+  participant: string
+  day: "weekday" | "weekend"
+  time: string
+  startsThread: boolean
+}
+
 interface BinaryExample {
-  opportunity: ReplyOpportunity
+  context: ReplyContext
   outcome: boolean
 }
 
@@ -269,7 +276,7 @@ interface BinaryPrediction {
 }
 
 interface DelayExample {
-  opportunity: ReplyOpportunity
+  context: ReplyContext
   bucket: DelayBucketLabel
 }
 
@@ -458,23 +465,23 @@ export function evaluateReplyWithinHorizon(
     }
     if (!outcome.eligible || outcome.outcome === null) continue
     eligibleCount += 1
+    const context = replyContext(opportunity)
 
     if (prior.length >= FORECASTING_WARM_UP_REPLY_OPPORTUNITIES) {
-      const predicted = binaryProbabilities(prior, opportunity)
-      const context = participantKey(opportunity)
+      const predicted = binaryProbabilities(prior, context)
       for (const key of Object.keys(predictions) as Array<keyof typeof predictions>) {
-        predictions[key].push({ outcome: outcome.outcome, probability: predicted[key], participantContext: context })
+        predictions[key].push({ outcome: outcome.outcome, probability: predicted[key], participantContext: context.participant })
       }
       predictionRecords.push({
         opportunityId: opportunity.id,
-        participantContext: context,
+        participantContext: context.participant,
         predictionTime: opportunity.predictionTime,
         outcome: outcome.outcome,
         probabilities: predicted,
       })
     }
 
-    prior.push({ opportunity, outcome: outcome.outcome })
+    prior.push({ context, outcome: outcome.outcome })
   }
 
   const metrics = {
@@ -540,20 +547,21 @@ export function evaluateConditionalReplyDelayBucket(opportunities: ReplyOpportun
 
   for (const opportunity of observed) {
     const bucket = bucketForDelay(opportunity.delayMinutes!)
+    const context = replyContext(opportunity)
     if (prior.length >= FORECASTING_WARM_UP_REPLY_OPPORTUNITIES) {
-      const distributions = delayDistributions(prior, opportunity)
+      const distributions = delayDistributions(prior, context)
       for (const key of Object.keys(predictions) as Array<keyof typeof predictions>) {
         predictions[key].push({ bucket, distribution: distributions[key] })
       }
       predictionRecords.push({
         opportunityId: opportunity.id,
-        participantContext: participantKey(opportunity),
+        participantContext: context.participant,
         predictionTime: opportunity.predictionTime,
         bucket,
         distributions,
       })
     }
-    prior.push({ opportunity, bucket })
+    prior.push({ context, bucket })
   }
 
   const baselines = {
@@ -776,18 +784,15 @@ export function assessReplyHorizonPromotion(input: {
 
 function binaryProbabilities(
   prior: BinaryExample[],
-  opportunity: ReplyOpportunity,
+  context: ReplyContext,
 ): Record<BinaryEstimatorKey, number> {
   const global = smoothedBinaryRate(prior)
-  const participantExamples = prior.filter((example) => participantKey(example.opportunity) === participantKey(opportunity))
+  const participantExamples = prior.filter((example) => example.context.participant === context.participant)
   const recentExamples = prior.slice(-FORECASTING_RECENT_WINDOW_SIZE)
-  const contextExamples = prior.filter(
-    (example) =>
-      participantKey(example.opportunity) === participantKey(opportunity) &&
-      dayKind(example.opportunity.predictionTime) === dayKind(opportunity.predictionTime) &&
-      timeBucket(example.opportunity.predictionTime) === timeBucket(opportunity.predictionTime),
+  const contextExamples = participantExamples.filter(
+    (example) => example.context.day === context.day && example.context.time === context.time,
   )
-  const threadExamples = prior.filter((example) => example.opportunity.startsThread === opportunity.startsThread)
+  const threadExamples = prior.filter((example) => example.context.startsThread === context.startsThread)
   const participant =
     participantExamples.length >= FORECASTING_MIN_PARTICIPANT_SAMPLES ? smoothedBinaryRate(participantExamples) : global
   const recent = recentExamples.length ? smoothedBinaryRate(recentExamples) : global
@@ -806,16 +811,13 @@ function binaryProbabilities(
 
 function delayDistributions(
   prior: DelayExample[],
-  opportunity: ReplyOpportunity,
+  context: ReplyContext,
 ): Record<DelayEstimatorKey, Record<string, number>> {
   const global = smoothedBucketDistribution(prior)
-  const participantExamples = prior.filter((example) => participantKey(example.opportunity) === participantKey(opportunity))
+  const participantExamples = prior.filter((example) => example.context.participant === context.participant)
   const recentExamples = prior.slice(-FORECASTING_RECENT_WINDOW_SIZE)
-  const contextExamples = prior.filter(
-    (example) =>
-      participantKey(example.opportunity) === participantKey(opportunity) &&
-      dayKind(example.opportunity.predictionTime) === dayKind(opportunity.predictionTime) &&
-      timeBucket(example.opportunity.predictionTime) === timeBucket(opportunity.predictionTime),
+  const contextExamples = participantExamples.filter(
+    (example) => example.context.day === context.day && example.context.time === context.time,
   )
   const participant =
     participantExamples.length >= FORECASTING_MIN_PARTICIPANT_SAMPLES ? smoothedBucketDistribution(participantExamples) : global
@@ -1268,8 +1270,15 @@ function maxProbabilityLabel(distribution: Record<string, number>): DelayBucketL
   )
 }
 
-function participantKey(opportunity: ReplyOpportunity): string {
-  return opportunity.expectedResponder ?? opportunity.observedResponder ?? opportunity.sourceSender
+// Each eligible outcome enters its history after prediction. Derive its local
+// time and participant once so matching earlier examples never reparses dates.
+function replyContext(opportunity: ReplyOpportunity): ReplyContext {
+  return {
+    participant: opportunity.expectedResponder ?? opportunity.observedResponder ?? opportunity.sourceSender,
+    day: dayKind(opportunity.predictionTime),
+    time: timeBucket(opportunity.predictionTime),
+    startsThread: opportunity.startsThread,
+  }
 }
 
 function participantMinimumEvaluationCount(predictions: BinaryPrediction[]): number {
