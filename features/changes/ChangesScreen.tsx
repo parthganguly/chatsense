@@ -1,4 +1,4 @@
-import type { ChatAnalysis, DynamicsComparison, MetricChange } from "@chatsense/core"
+import type { DescriptiveChatAnalysis, DynamicsComparison, MetricChange } from "@chatsense/core"
 import { Badge, Caveat, FolioCard, FolioRow, TextTable, type BadgeKind } from "@/components/analytics/folio"
 import { NarrativeSection } from "@/components/analytics/NarrativeSection"
 import { TakeawayCard } from "@/components/analytics/TakeawayCard"
@@ -11,6 +11,7 @@ import {
   formatNumber,
   formatPercent,
 } from "@/utils/formatting"
+import type { ResearchState } from "@/features/import/evaluateResearchInWorker"
 import { ForecastingResearch } from "./ForecastingResearch"
 
 function ChangeTitle({ change }: { change: MetricChange }) {
@@ -143,7 +144,7 @@ function ComparisonBlock({ comparison }: { comparison: DynamicsComparison }) {
   )
 }
 
-function AdaptiveWindows({ analysis }: { analysis: ChatAnalysis }) {
+function AdaptiveWindows({ analysis }: { analysis: DescriptiveChatAnalysis }) {
   const { adaptiveWindows: windows, windowSizeDays } = analysis.relationshipDynamics
   if (!windows.length) return null
   return (
@@ -191,8 +192,16 @@ export function ChangesScreen({
   analysis,
   mode,
   onModeChange,
+  research,
+  onRequestResearch,
+  onCancelResearch,
+  importing,
 }: {
-  analysis: ChatAnalysis
+  research: ResearchState
+  onRequestResearch: () => void
+  onCancelResearch: () => void
+  importing: boolean
+  analysis: DescriptiveChatAnalysis
   mode: ComparisonMode
   onModeChange: (mode: ComparisonMode) => void
 }) {
@@ -214,7 +223,7 @@ export function ChangesScreen({
 
       <ComparisonBlock comparison={comparison} />
       <AdaptiveWindows analysis={analysis} />
-      <ForecastingResearch report={analysis.forecastingResearch} />
+      <ForecastingResearch research={research} onRequest={onRequestResearch} onCancel={onCancelResearch} importing={importing} />
 
       <NarrativeSection title="What changed?" section={analysis.narrative.sections.changes} guardrail={analysis.narrative.guardrail} />
       <Caveat>

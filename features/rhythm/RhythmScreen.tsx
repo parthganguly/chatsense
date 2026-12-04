@@ -1,4 +1,4 @@
-import type { ChatAnalysis, RelationshipRead } from "@chatsense/core"
+import type { DescriptiveChatAnalysis, RelationshipRead } from "@chatsense/core"
 import { Caveat, FolioCard, FolioRow, StatGrid, StatTile } from "@/components/analytics/folio"
 import { NarrativeSection } from "@/components/analytics/NarrativeSection"
 import { TakeawayCard } from "@/components/analytics/TakeawayCard"
@@ -14,7 +14,7 @@ export function RhythmScreen({
   selectedDay,
   onSelectDay,
 }: {
-  analysis: ChatAnalysis
+  analysis: DescriptiveChatAnalysis
   relationshipRead: RelationshipRead
   clock: ReportClock
   selectedDay: string | null

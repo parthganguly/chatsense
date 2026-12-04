@@ -6,6 +6,9 @@ export {
 } from "./chat-parser"
 export {
   analyzeChat,
+  describeChat,
+  completeChatAnalysis,
+  type DescriptiveChatAnalysis,
   formatDuration,
   type ActivityPoint,
   type ActivitySummary,

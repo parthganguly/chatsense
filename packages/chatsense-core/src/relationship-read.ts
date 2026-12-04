@@ -1,4 +1,4 @@
-import type { ChatAnalysis } from "./chat-analyzer"
+import type { DescriptiveChatAnalysis } from "./chat-analyzer"
 import {
   NARRATIVE_BALANCED_MAX_TOP_SHARE_PCT,
   NARRATIVE_HIGH_FOLLOW_UP_RATE_PCT,
@@ -125,7 +125,7 @@ export interface RelationshipReadOptions {
 }
 
 export function buildRelationshipRead(
-  analysis: ChatAnalysis,
+  analysis: DescriptiveChatAnalysis,
   options: RelationshipReadOptions = {},
 ): RelationshipRead {
   const nowMs = options.nowMs ?? null
@@ -197,7 +197,7 @@ export function isEstrangementShaped(stretches: CompletedQuietStretch[]): boolea
 // --- State 3: unusual silence ----------------------------------------------
 
 function silenceState(
-  analysis: ChatAnalysis,
+  analysis: DescriptiveChatAnalysis,
   stretches: CompletedQuietStretch[],
   ongoingQuiet: OngoingQuiet | null,
 ): RelationshipRead | null {
@@ -240,7 +240,7 @@ function qualifyOngoingQuiet(
 }
 
 function qualifyCompletedQuiet(
-  analysis: ChatAnalysis,
+  analysis: DescriptiveChatAnalysis,
   stretches: CompletedQuietStretch[],
   ongoingQuiet: OngoingQuiet | null,
 ): RelationshipRead | null {
@@ -335,7 +335,7 @@ function historicalNoteFields(
 // --- State 1: pattern change ------------------------------------------------
 
 function patternChangeState(
-  analysis: ChatAnalysis,
+  analysis: DescriptiveChatAnalysis,
   ongoingQuiet: OngoingQuiet | null,
 ): RelationshipRead | null {
   const dynamics = analysis.relationshipDynamics
@@ -461,7 +461,7 @@ type ConstructVerdict =
   | { construct: string; state: "neutral"; sentence: string }
 
 function carriedContactState(
-  analysis: ChatAnalysis,
+  analysis: DescriptiveChatAnalysis,
   ongoingQuiet: OngoingQuiet | null,
 ): RelationshipRead | null {
   // Group chats get participation facts elsewhere, never a pairwise
@@ -678,7 +678,7 @@ function asymmetryStability(
 // --- State 4: honest insufficiency -------------------------------------------
 
 function insufficiencyState(
-  analysis: ChatAnalysis,
+  analysis: DescriptiveChatAnalysis,
   stretches: CompletedQuietStretch[],
   ongoingQuiet: OngoingQuiet | null,
 ): RelationshipRead {

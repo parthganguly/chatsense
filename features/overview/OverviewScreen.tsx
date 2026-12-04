@@ -1,4 +1,4 @@
-import { formatDuration, type ChatAnalysis, type RelationshipRead } from "@chatsense/core"
+import { formatDuration, type DescriptiveChatAnalysis, type RelationshipRead } from "@chatsense/core"
 import { Caveat, Disclosure, FolioCard, FolioRow, StatGrid, StatTile, Badge } from "@/components/analytics/folio"
 import { NarrativeFindingRow } from "@/components/analytics/NarrativeFindingRow"
 import { buildToneMap, matchSentenceTone } from "@/components/analytics/participants"
@@ -71,7 +71,7 @@ function questionTitle(metric: string): string {
  * Two questions on the first screen, with equal weight: what the data supports,
  * and what was examined but could not be compared.
  */
-function PairedQuestions({ read, analysis, onJump }: { read: RelationshipRead; analysis: ChatAnalysis; onJump: (jump: EvidenceJump) => void }) {
+function PairedQuestions({ read, analysis, onJump }: { read: RelationshipRead; analysis: DescriptiveChatAnalysis; onJump: (jump: EvidenceJump) => void }) {
   if (read.state === "insufficient_evidence") return null
   const earlyLate = analysis.relationshipDynamics.earlyLate.changes
   const uncomparedRestarts = earlyLate.filter((change) => change.metric === "reconnection_share" && change.evidenceState === "insufficient")
@@ -162,7 +162,7 @@ export function OverviewScreen({
   clock,
   onJump,
 }: {
-  analysis: ChatAnalysis
+  analysis: DescriptiveChatAnalysis
   relationshipRead: RelationshipRead
   clock: ReportClock
   onJump: (jump: EvidenceJump) => void

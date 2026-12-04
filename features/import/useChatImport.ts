@@ -1,10 +1,11 @@
 "use client"
 
-import { useCallback, useRef, useState } from "react"
-import type { ChatAnalysis, RelationshipRead } from "@chatsense/core"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { completeChatAnalysis, type DescriptiveChatAnalysis, type RelationshipRead } from "@chatsense/core"
 import type { ReportClock } from "@/features/overview/readModel"
-import { analyzeReport, getImportErrorMessage, type ReportAnalysis } from "./analyzeImport"
+import { describeImport, getImportErrorMessage, type ImportedDescription } from "./analyzeImport"
 import { analyzeInWorker } from "./analyzeInWorker"
+import { evaluateResearchInWorker, type ResearchState } from "./evaluateResearchInWorker"
 import { DEMO_EXPORT_NAME, DEMO_EXPORT_TEXT } from "./demoExport"
 import { readWhatsAppExport } from "./readWhatsAppExport"
 
@@ -12,13 +13,15 @@ export { analyzeImportedText, getImportErrorMessage, IMPORT_FALLBACK_MESSAGE } f
 
 // The report is everything the app keeps after an import. Raw messages are
 // parsed, analyzed, and dropped; only the count is retained.
-type ImportedReport = ReportAnalysis & {
+type ImportedReport = ImportedDescription & {
   sourceName: string
   clock: ReportClock
+  research: ResearchState
 }
 
 export type ChatImportState = {
-  analysis: ChatAnalysis | null
+  analysis: DescriptiveChatAnalysis | null
+  research: ResearchState
   relationshipRead: RelationshipRead | null
   error: string | null
   isLoading: boolean
@@ -30,6 +33,8 @@ export type ChatImportState = {
 }
 
 export type ChatImportActions = {
+  requestResearch(): void
+  cancelResearch(): void
   importFile(file: File): Promise<void>
   importFromSource(name: string, read: () => Promise<File>): Promise<void>
   importDemo(): void
@@ -53,10 +58,44 @@ export function useChatImport(onImported?: () => void): ChatImportState & ChatIm
     pendingAnalysis.current = null
   }, [])
 
+  const pendingResearch = useRef<AbortController | null>(null)
+  const cancelResearch = useCallback(() => {
+    pendingResearch.current?.abort()
+    pendingResearch.current = null
+    setReport((current) => current?.research.status === "running" ? { ...current, research: { status: "idle" } } : current)
+  }, [])
+
+  useEffect(() => () => {
+    ticket.current += 1
+    pendingAnalysis.current?.abort()
+    pendingResearch.current?.abort()
+  }, [])
+
+  const requestResearch = useCallback(async () => {
+    if (!report || report.research.status === "ready" || pendingResearch.current || pendingAnalysis.current) return
+    const controller = new AbortController()
+    pendingResearch.current = controller
+    const description = report.analysis
+    setReport((current) => current?.analysis === description ? { ...current, research: { status: "running" } } : current)
+    try {
+      const result = await evaluateResearchInWorker(description.relationshipDynamics, controller.signal, report.researchContext)
+      if (controller.signal.aborted) return
+      const analysis = completeChatAnalysis(description, result)
+      setReport((current) => current?.analysis === description ? { ...current, analysis, research: { status: "ready", result } } : current)
+    } catch {
+      if (!controller.signal.aborted) {
+        setReport((current) => current?.analysis === description ? { ...current, research: { status: "unavailable" } } : current)
+      }
+    } finally {
+      if (pendingResearch.current === controller) pendingResearch.current = null
+    }
+  }, [report])
+
   const importFromSource = useCallback(
     async (name: string, read: () => Promise<File>) => {
       const mine = ++ticket.current
       stopAnalysis()
+      cancelResearch()
       const controller = new AbortController()
       pendingAnalysis.current = controller
       setLoadingName(name)
@@ -72,7 +111,7 @@ export function useChatImport(onImported?: () => void): ChatImportState & ChatIm
         const referenceNowMs = Date.now()
         const result = await analyzeInWorker({ text, referenceNowMs }, controller.signal)
         if (mine !== ticket.current) return
-        setReport({ ...result, sourceName: file.name, clock: { referenceNowMs, kind: "file" } })
+        setReport({ ...result, research: { status: "idle" }, sourceName: file.name, clock: { referenceNowMs, kind: "file" } })
         onImported?.()
       } catch (err) {
         if (mine === ticket.current) setError(getImportErrorMessage(err))
@@ -83,7 +122,7 @@ export function useChatImport(onImported?: () => void): ChatImportState & ChatIm
         }
       }
     },
-    [onImported, stopAnalysis],
+    [onImported, stopAnalysis, cancelResearch],
   )
 
   const importFile = useCallback((file: File) => importFromSource(file.name, async () => file), [importFromSource])
@@ -94,14 +133,16 @@ export function useChatImport(onImported?: () => void): ChatImportState & ChatIm
   const importDemo = useCallback(() => {
     const mine = ++ticket.current
     stopAnalysis()
+    cancelResearch()
     setLoadingName(DEMO_EXPORT_NAME)
     setError(null)
 
     try {
       const referenceNowMs = Date.now()
       setReport({
-        ...analyzeReport(DEMO_EXPORT_TEXT, referenceNowMs),
+        ...describeImport(DEMO_EXPORT_TEXT, referenceNowMs),
         sourceName: DEMO_EXPORT_NAME,
+        research: { status: "idle" },
         clock: { referenceNowMs, kind: "demo" },
       })
       onImported?.()
@@ -110,7 +151,7 @@ export function useChatImport(onImported?: () => void): ChatImportState & ChatIm
     } finally {
       if (mine === ticket.current) setLoadingName(null)
     }
-  }, [onImported, stopAnalysis])
+  }, [onImported, stopAnalysis, cancelResearch])
 
   const cancel = useCallback(() => {
     ticket.current += 1
@@ -121,13 +162,17 @@ export function useChatImport(onImported?: () => void): ChatImportState & ChatIm
   const clear = useCallback(() => {
     ticket.current += 1
     stopAnalysis()
+    cancelResearch()
     setReport(null)
     setError(null)
     setLoadingName(null)
-  }, [stopAnalysis])
+  }, [stopAnalysis, cancelResearch])
 
   return {
     analysis: report?.analysis ?? null,
+    research: report?.research ?? { status: "idle" },
+    requestResearch,
+    cancelResearch,
     relationshipRead: report?.relationshipRead ?? null,
     error,
     importFile,

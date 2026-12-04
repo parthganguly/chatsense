@@ -10,8 +10,8 @@ import {
   WITHIN_ONE_HOUR_MAX_MIN,
   WITHIN_SIX_HOURS_MAX_MIN,
 } from "./contract"
-import { evaluateForecastingFromDynamics, evaluateForecastingResearch, type ForecastingResearchReport } from "./forecasting"
-import { buildInsightNarrative, type InsightNarrative } from "./insight-narrative"
+import { evaluateForecastingFromDynamics, type ForecastingResearchReport } from "./forecasting"
+import { addForecastingFinding, buildDescriptiveNarrative, type InsightNarrative } from "./insight-narrative"
 import {
   analyzeRelationshipDynamics,
   getDefaultRelationshipDynamics,
@@ -84,17 +84,20 @@ export interface ReplyEdge {
   count: number
 }
 
-export interface ChatAnalysis {
+export interface DescriptiveChatAnalysis {
   overview: ConversationOverview
   participants: ParticipantInsight[]
   replyDynamics: ReplyDynamics
   silenceSummary: SilenceSummary
   activity: ActivitySummary
   relationshipDynamics: RelationshipDynamics
-  forecastingResearch: ForecastingResearchReport
   narrative: InsightNarrative
   replyEdges: ReplyEdge[]
   threadCount: number
+}
+
+export interface ChatAnalysis extends DescriptiveChatAnalysis {
+  forecastingResearch: ForecastingResearchReport
 }
 
 interface ReplyEvent {
@@ -111,6 +114,22 @@ interface SilenceEvent {
 }
 
 export function analyzeChat(inputMessages: ChatMessage[]): ChatAnalysis {
+  const description = describeChat(inputMessages)
+  return completeChatAnalysis(description, evaluateForecastingFromDynamics(description.relationshipDynamics))
+}
+
+export function completeChatAnalysis(description: DescriptiveChatAnalysis, forecastingResearch: ForecastingResearchReport): ChatAnalysis {
+  const { narrative, replyEdges, threadCount, ...measures } = description
+  return {
+    ...measures,
+    forecastingResearch,
+    narrative: addForecastingFinding(narrative, forecastingResearch, description.overview.messageCount),
+    replyEdges,
+    threadCount,
+  }
+}
+
+export function describeChat(inputMessages: ChatMessage[]): DescriptiveChatAnalysis {
   const messages = [...inputMessages]
     .filter((message) => !Number.isNaN(message.timestamp.getTime()))
     .sort((left, right) => left.timestamp.getTime() - right.timestamp.getTime())
@@ -131,16 +150,14 @@ export function analyzeChat(inputMessages: ChatMessage[]): ChatAnalysis {
   const participants = analyzeParticipants(messages, senders, replyEvents, threadStarts)
   const replyDynamics = analyzeReplies(replyEvents)
   const relationshipDynamics = analyzeRelationshipDynamics(messages)
-  const forecastingResearch = evaluateForecastingFromDynamics(relationshipDynamics)
   const replyEdges = buildReplyEdges(replyEvents)
   const overview = buildOverview(messages, senders)
-  const narrative = buildInsightNarrative({
+  const narrative = buildDescriptiveNarrative({
     overview,
     participants,
     replies: replyDynamics,
     activity,
     relationshipDynamics,
-    forecastingResearch,
   })
 
   return {
@@ -150,7 +167,6 @@ export function analyzeChat(inputMessages: ChatMessage[]): ChatAnalysis {
     silenceSummary,
     activity,
     relationshipDynamics,
-    forecastingResearch,
     narrative,
     replyEdges,
     threadCount: threadStarts.filter(Boolean).length,
@@ -406,7 +422,7 @@ export function formatDuration(minutes: number | null): string {
   return `${round(minutes / (24 * 60), 1)}d`
 }
 
-function getDefaultAnalysis(): ChatAnalysis {
+function getDefaultAnalysis(): DescriptiveChatAnalysis {
   return {
     overview: {
       messageCount: 0,
@@ -444,8 +460,7 @@ function getDefaultAnalysis(): ChatAnalysis {
       dailyCounts: [],
     },
     relationshipDynamics: getDefaultRelationshipDynamics(),
-    forecastingResearch: evaluateForecastingResearch([]),
-    narrative: buildInsightNarrative({
+    narrative: buildDescriptiveNarrative({
       overview: {
         messageCount: 0,
         participantCount: 0,
@@ -476,7 +491,6 @@ function getDefaultAnalysis(): ChatAnalysis {
         dailyCounts: [],
       },
       relationshipDynamics: getDefaultRelationshipDynamics(),
-      forecastingResearch: evaluateForecastingResearch([]),
     }),
     replyEdges: [],
     threadCount: 0,

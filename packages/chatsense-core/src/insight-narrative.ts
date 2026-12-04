@@ -86,16 +86,35 @@ export interface InsightNarrative {
   limitations: string[]
 }
 
-export interface NarrativeInput {
+interface DescriptiveNarrativeInput {
   overview: ConversationOverview
   participants: ParticipantInsight[]
   replies: ReplyDynamics
   activity: ActivitySummary
   relationshipDynamics: RelationshipDynamics
+}
+
+export interface NarrativeInput extends DescriptiveNarrativeInput {
   forecastingResearch: ForecastingResearchReport
 }
 
 export function buildInsightNarrative(input: NarrativeInput): InsightNarrative {
+  return addForecastingFinding(buildDescriptiveNarrative(input), input.forecastingResearch, input.overview.messageCount)
+}
+
+export function addForecastingFinding(narrative: InsightNarrative, research: ForecastingResearchReport, messageCount: number): InsightNarrative {
+  if (!messageCount) return narrative
+  const changes = narrative.sections.changes
+  return {
+    ...narrative,
+    sections: {
+      ...narrative.sections,
+      changes: { ...changes, findings: [...changes.findings, forecastingGateFinding(research)] },
+    },
+  }
+}
+
+export function buildDescriptiveNarrative(input: DescriptiveNarrativeInput): InsightNarrative {
   if (input.overview.messageCount === 0) return emptyNarrative()
 
   const assessment = assessMaintenance(input.participants, input.relationshipDynamics)
@@ -105,7 +124,6 @@ export function buildInsightNarrative(input: NarrativeInput): InsightNarrative {
   const reconnection = reconnectionFinding(input.relationshipDynamics.pauseSummary)
   const replyTiming = replyFinding(input.replies)
   const activity = activityFinding(input.activity)
-  const forecasting = forecastingGateFinding(input.forecastingResearch)
   const groupLimit = groupAttributionFinding(input.overview.participantCount)
 
   const overviewChanges = selectNotableChanges(input.relationshipDynamics).map((change) => changeFinding(change, "overview"))
@@ -139,7 +157,6 @@ export function buildInsightNarrative(input: NarrativeInput): InsightNarrative {
   if (earlyChange) changesFindings.push(changeFinding(earlyChange, "early_late"))
   if (recentChange) changesFindings.push(changeFinding(recentChange, "recent_prior"))
   if (!earlyChange && !recentChange) changesFindings.push(comparisonContextFinding(input.relationshipDynamics))
-  changesFindings.push(forecasting)
   const changesSection: NarrativeSection = {
     id: "changes",
     headline: earlyChange || recentChange ? "The strongest measured changes" : "No measured change crossed the threshold",
@@ -816,7 +833,7 @@ const TAKEAWAY_TITLES: Record<NarrativeSectionKey, string> = {
 }
 
 function buildTakeaways(
-  input: NarrativeInput,
+  input: DescriptiveNarrativeInput,
   assessment: MaintenanceAssessment,
   earlyChange: MetricChange | null,
   recentChange: MetricChange | null,
@@ -842,7 +859,7 @@ function maintenanceConfidence(assessment: MaintenanceAssessment): TakeawayConfi
 }
 
 function maintenanceBullets(
-  input: NarrativeInput,
+  input: DescriptiveNarrativeInput,
   assessment: MaintenanceAssessment,
 ): string[] {
   const bullets: string[] = []
@@ -871,7 +888,7 @@ function maintenanceBullets(
 }
 
 function overviewTakeaway(
-  input: NarrativeInput,
+  input: DescriptiveNarrativeInput,
   assessment: MaintenanceAssessment,
   earlyChange: MetricChange | null,
   recentChange: MetricChange | null,
@@ -1019,7 +1036,7 @@ function changeBullet(change: MetricChange): string {
 }
 
 function peopleTakeaway(
-  input: NarrativeInput,
+  input: DescriptiveNarrativeInput,
   assessment: MaintenanceAssessment,
   isGroup: boolean,
 ): HumanTakeaway {

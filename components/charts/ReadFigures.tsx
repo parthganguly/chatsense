@@ -1,7 +1,7 @@
 import {
   completedQuietStretches,
   formatDuration,
-  type ChatAnalysis,
+  type DescriptiveChatAnalysis,
   type MetricChange,
   type RelationshipRead,
 } from "@chatsense/core"
@@ -55,7 +55,7 @@ function shiftTitle(change: MetricChange): string {
  * separate track with their own earlier and later values and sample sizes, so no
  * crossing line implies a change date the data cannot show.
  */
-export function PeriodShiftFigure({ analysis, tones }: { analysis: ChatAnalysis; tones: ToneMap }) {
+export function PeriodShiftFigure({ analysis, tones }: { analysis: DescriptiveChatAnalysis; tones: ToneMap }) {
   const shift = primaryShift(analysis.relationshipDynamics)
   if (!shift) return null
   const { rows, comparison } = shift
@@ -209,7 +209,7 @@ export function ShareBar({
  * Carried contact: the four constructs the read checks, each with its exact
  * denominator and every participant, not just the first two.
  */
-export function CarriedContactFigure({ analysis, tones }: { analysis: ChatAnalysis; tones: ToneMap }) {
+export function CarriedContactFigure({ analysis, tones }: { analysis: DescriptiveChatAnalysis; tones: ToneMap }) {
   const summaries = analysis.relationshipDynamics.participantSummaries
   if (!summaries.length) return null
   const sum = (pick: (summary: (typeof summaries)[number]) => number) => summaries.reduce((total, summary) => total + pick(summary), 0)
@@ -279,7 +279,7 @@ function median(values: number[]): number | null {
  * after its cutoff. Completed day-plus pauses stay on the left, never mixed with
  * the open stretch or with the all-gaps median.
  */
-export function OngoingQuietFigure({ analysis, read, clock }: { analysis: ChatAnalysis; read: RelationshipRead; clock: ReportClock }) {
+export function OngoingQuietFigure({ analysis, read, clock }: { analysis: DescriptiveChatAnalysis; read: RelationshipRead; clock: ReportClock }) {
   const quiet = read.ongoingQuiet
   if (!quiet) return null
   const dynamics = analysis.relationshipDynamics
@@ -342,7 +342,7 @@ export function OngoingQuietFigure({ analysis, read, clock }: { analysis: ChatAn
 }
 
 /** A completed unusual pause: history that already ended inside the export, never an open quiet. */
-export function CompletedPauseFigure({ analysis, read }: { analysis: ChatAnalysis; read: RelationshipRead }) {
+export function CompletedPauseFigure({ analysis, read }: { analysis: DescriptiveChatAnalysis; read: RelationshipRead }) {
   const stretches = completedQuietStretches(analysis.relationshipDynamics.turns)
   const endDate = formatDate(analysis.overview.endedAt)
 

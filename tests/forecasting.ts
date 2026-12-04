@@ -11,6 +11,10 @@ import {
   assertNoForecastingLeakage,
   assessReplyHorizonPromotion,
   buildReplyOpportunities,
+  captureForecastingContext,
+  evaluateForecastingFromDynamics,
+  evaluateForecastingInput,
+  forecastingInputFromDynamics,
   evaluateConditionalReplyDelayBucket,
   evaluateForecastingResearch,
   evaluateNextWindowActivity,
@@ -64,6 +68,8 @@ const tests: Array<[string, () => void]> = [
   ["leakage helper rejects future feature timestamps", testLeakageHelper],
   ["future messages do not change prior prediction features", testFutureMutationDoesNotChangeEarlierPrediction],
   ["research report remains conservative", testResearchReportIsConservative],
+  ["deferred research preserves local time buckets and collation ties", testDeferredContext],
+  ["research can run in a worker without Array.prototype.at", testLegacyResearchWorker],
 ]
 
 function run() {
@@ -305,6 +311,56 @@ function testFutureMutationDoesNotChangeEarlierPrediction() {
   const firstPrediction = evaluateReplyWithinHorizon(base, 60, syntheticEvidence(base.length)).predictionRecords[0]
   const firstAfterFutureChange = evaluateReplyWithinHorizon(changedFuture, 60, syntheticEvidence(base.length)).predictionRecords[0]
   assert.deepEqual(firstAfterFutureChange.probabilities, firstPrediction.probabilities)
+}
+
+function testLegacyResearchWorker() {
+  const text = fs.readFileSync(path.join(root, "fixtures", "whatsapp", "stage4_increasing_initiation.txt"), "utf8")
+  const dynamics = analyzeRelationshipDynamics(parseWhatsAppChat(text))
+  const input = forecastingInputFromDynamics(dynamics, captureForecastingContext(dynamics))
+  const expected = evaluateForecastingInput(input)
+  assert.ok(expected.tasks.nextWindowActivity.evaluatedCount > 0)
+  const original = Object.getOwnPropertyDescriptor(Array.prototype, "at")!
+  let actual
+  try {
+    Object.defineProperty(Array.prototype, "at", { ...original, value: undefined })
+    actual = evaluateForecastingInput(input)
+  } finally {
+    Object.defineProperty(Array.prototype, "at", original)
+  }
+  assert.deepEqual(actual, expected)
+}
+
+function testDeferredContext() {
+  const originalZone = process.env.TZ
+  const senders = ["Éva", "E\u0301va", "Åsa", "Zed"]
+  // Midnight in New York, followed by both occurrences of 01:00 on fall-back Sunday.
+  const messages = Array.from({ length: 48 }, (_, index) => ({
+    timestamp: new Date(Date.UTC(2026, 10, 1, 4, index * 15)),
+    sender: senders[index % senders.length],
+    content: "x",
+  }))
+  try {
+    for (const zone of ["America/New_York", "UTC"]) {
+      process.env.TZ = zone
+      const dynamics = analyzeRelationshipDynamics(messages)
+      const eager = evaluateForecastingFromDynamics(dynamics)
+      const context = captureForecastingContext(dynamics)
+      const input = structuredClone(forecastingInputFromDynamics(dynamics, context))
+      process.env.TZ = zone === "UTC" ? "America/New_York" : "UTC"
+      assert.deepEqual(evaluateForecastingInput(input), eager)
+      assert.notDeepEqual(evaluateForecastingFromDynamics(dynamics), eager, "changed local time must distinguish this control")
+
+      const task = eager.tasks.replyWithinHorizon["60"]
+      const tied = (sender: string) => sender === senders[0] || sender === senders[1]
+      const insertionOrder = [...new Set(task.predictionRecords.map((record) => record.participantContext).filter(tied))]
+      assert.equal(insertionOrder.length, 2)
+      const sorted = task.subgroupChecks.map((group) => group.subgroup.replace(/^responder:/, "")).filter(tied)
+      assert.deepEqual(sorted, insertionOrder, "canonically equivalent subgroup names keep their insertion order")
+    }
+  } finally {
+    if (originalZone === undefined) delete process.env.TZ
+    else process.env.TZ = originalZone
+  }
 }
 
 function testResearchReportIsConservative() {
