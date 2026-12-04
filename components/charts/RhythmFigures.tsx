@@ -1,4 +1,4 @@
-import type { ActivitySummary, ChatAnalysis } from "@chatsense/core"
+import type { ActivitySummary, DescriptiveChatAnalysis } from "@chatsense/core"
 import { FigureBox, TextTable } from "@/components/analytics/folio"
 import { formatCalendarKey, formatDate, formatHour, formatNumber, formatPercent } from "@/utils/formatting"
 
@@ -17,7 +17,7 @@ export function DailyActivityFigure({
   selectedDay,
   onSelectDay,
 }: {
-  analysis: ChatAnalysis
+  analysis: DescriptiveChatAnalysis
   selectedDay: string | null
   onSelectDay: (day: string, focusId: string) => void
 }) {

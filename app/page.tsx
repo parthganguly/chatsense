@@ -38,7 +38,7 @@ export default function ChatSenseApp() {
     reset(true)
     setSelectedDay(null)
   }, [reset])
-  const { analysis, relationshipRead, clock, error, importFile, importFromSource, importDemo, isLoading, loadingName, messageCount, setError, cancel, clear, sourceName } =
+  const { analysis, relationshipRead, clock, research, requestResearch, cancelResearch, error, importFile, importFromSource, importDemo, isLoading, loadingName, messageCount, setError, cancel, clear, sourceName } =
     useChatImport(handleImported)
 
   // The shared-file listener lives at the root for the app's whole lifetime, so a
@@ -203,7 +203,15 @@ export default function ChatSenseApp() {
 
           <div id={REPORT_PANEL_ID} role="tabpanel" aria-labelledby={tabButtonId(view.dest)} tabIndex={0}>
             {view.dest === "overview" && <OverviewScreen analysis={analysis} relationshipRead={relationshipRead} clock={clock} onJump={jump} />}
-            {view.dest === "changes" && <ChangesScreen analysis={analysis} mode={view.mode} onModeChange={nav.setMode} />}
+            {view.dest === "changes" && <ChangesScreen
+              analysis={analysis}
+              mode={view.mode}
+              onModeChange={nav.setMode}
+              research={research}
+              onRequestResearch={requestResearch}
+              onCancelResearch={cancelResearch}
+              importing={isLoading}
+            />}
             {view.dest === "people" && <PeopleScreen analysis={analysis} />}
             {view.dest === "rhythm" && (
               <RhythmScreen analysis={analysis} relationshipRead={relationshipRead} clock={clock} selectedDay={selectedDay} onSelectDay={selectDay} />

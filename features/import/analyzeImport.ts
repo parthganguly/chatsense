@@ -1,5 +1,7 @@
 import {
   analyzeChat,
+  describeChat,
+  type DescriptiveChatAnalysis,
   buildRelationshipRead,
   parseWhatsAppChat,
   type ChatAnalysis,
@@ -12,13 +14,15 @@ export function analyzeImportedText(
   text: string,
   nowMs: number | null = Date.now(),
 ): { analysis: ChatAnalysis; relationshipRead: RelationshipRead; messages: ChatMessage[] } {
-  const messages = parseWhatsAppChat(text)
-  if (messages.length === 0) {
-    throw new ImportError("No WhatsApp messages were found. Choose the exported ZIP or TXT file.")
-  }
-
+  const messages = parseExport(text)
   const analysis = analyzeChat(messages)
   return { analysis, relationshipRead: buildRelationshipRead(analysis, { nowMs }), messages }
+}
+
+function parseExport(text: string): ChatMessage[] {
+  const messages = parseWhatsAppChat(text)
+  if (!messages.length) throw new ImportError("No WhatsApp messages were found. Choose the exported ZIP or TXT file.")
+  return messages
 }
 
 export const IMPORT_FALLBACK_MESSAGE = "ChatSense could not process this export."
@@ -29,7 +33,7 @@ export function getImportErrorMessage(error: unknown): string {
 }
 
 export type ReportAnalysis = {
-  analysis: ChatAnalysis
+  analysis: DescriptiveChatAnalysis
   relationshipRead: RelationshipRead
   messageCount: number
 }
@@ -37,7 +41,8 @@ export type ReportAnalysis = {
 export type AnalysisRequest = { text: string; referenceNowMs: number }
 export type AnalysisResult = { report: ReportAnalysis } | { error: string }
 
-export function analyzeReport(text: string, referenceNowMs: number): ReportAnalysis {
-  const { analysis, relationshipRead, messages } = analyzeImportedText(text, referenceNowMs)
-  return { analysis, relationshipRead, messageCount: messages.length }
+export function describeReport(text: string, referenceNowMs: number): ReportAnalysis {
+  const messages = parseExport(text)
+  const analysis = describeChat(messages)
+  return { analysis, relationshipRead: buildRelationshipRead(analysis, { nowMs: referenceNowMs }), messageCount: messages.length }
 }

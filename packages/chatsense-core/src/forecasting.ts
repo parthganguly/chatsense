@@ -350,17 +350,52 @@ export function evaluateForecastingFromDynamics(
   dynamics: RelationshipDynamics,
   options: ForecastingEvaluationOptions = {},
 ): ForecastingResearchReport {
-  const participants = dynamics.participantSummaries.map((participant) => participant.sender)
-  const opportunities = buildReplyOpportunities(dynamics.turns, participants)
-  const completedWindows = dynamics.adaptiveWindows.filter((bucket) => bucket.eligible && !bucket.partial)
+  return evaluateForecastingInput(forecastingInputFromDynamics(dynamics), options)
+}
+
+type ForecastTurn = Pick<ConversationTurn, "id" | "sender" | "start" | "end" | "startsThread" | "messageCount" | "wordCount">
+type ForecastWindow = Pick<AdaptiveWindow, "index" | "start" | "end" | "activeDays" | "messageCount">
+
+export interface ForecastingInput {
+  participants: string[]
+  turns: ForecastTurn[]
+  completedWindows: ForecastWindow[]
+}
+
+/** Only these existing report fields cross the research worker boundary. */
+export function forecastingInputFromDynamics(dynamics: RelationshipDynamics): ForecastingInput {
+  return {
+    participants: dynamics.participantSummaries.map(({ sender }) => sender),
+    turns: dynamics.turns.map(({ id, sender, start, end, startsThread, messageCount, wordCount }) => ({
+      id, sender, start, end, startsThread, messageCount, wordCount,
+    })),
+    completedWindows: dynamics.adaptiveWindows.filter((bucket) => bucket.eligible && !bucket.partial)
+      .map(({ index, start, end, activeDays, messageCount }) => ({ index, start, end, activeDays, messageCount })),
+  }
+}
+
+export function evaluateForecastingInput(input: ForecastingInput, options: ForecastingEvaluationOptions = {}): ForecastingResearchReport {
+  const steps = evaluateForecastingSteps(input, options)
+  let result = steps.next()
+  while (!result.done) result = steps.next()
+  return result.value
+}
+
+/** The local fallback can yield control between the same deterministic evaluations. */
+export function* evaluateForecastingSteps(
+  { participants, turns, completedWindows }: ForecastingInput,
+  options: ForecastingEvaluationOptions = {},
+): Generator<void, ForecastingResearchReport> {
+  const opportunities = buildReplyOpportunities(turns, participants)
   const validationEvidence = buildExternalValidationEvidence(options, opportunities.length)
-  const replyWithinHorizon = Object.fromEntries(
-    REPLY_HORIZONS_MINUTES.map((horizon) => [
-      String(horizon),
-      evaluateReplyWithinHorizon(opportunities, horizon, validationEvidence),
-    ]),
-  ) as Record<string, BinaryForecastResult>
+  const replyWithinHorizon: Record<string, BinaryForecastResult> = {}
+  for (const horizon of REPLY_HORIZONS_MINUTES) {
+    yield
+    replyWithinHorizon[String(horizon)] = evaluateReplyWithinHorizon(opportunities, horizon, validationEvidence)
+  }
+  yield
   const conditionalReplyDelayBucket = evaluateConditionalReplyDelayBucket(opportunities)
+  yield
   const nextWindowActivity = evaluateNextWindowActivity(completedWindows)
   const reasons = [
     FORECASTING_SAFETY_WORDING.notValidated,
@@ -405,7 +440,7 @@ export function evaluateForecastingFromDynamics(
   }
 }
 
-export function buildReplyOpportunities(turns: ConversationTurn[], participants: string[]): ReplyOpportunity[] {
+export function buildReplyOpportunities(turns: ForecastTurn[], participants: string[]): ReplyOpportunity[] {
   if (turns.length === 0) return []
   const groupApproximation = participants.length > 2
   const exportEnd = turns.at(-1)!.end
@@ -413,8 +448,8 @@ export function buildReplyOpportunities(turns: ConversationTurn[], participants:
 
   for (let index = 0; index < turns.length; index += 1) {
     const source = turns[index]
-    let response: ConversationTurn | null = null
-    let supersedingTurn: ConversationTurn | null = null
+    let response: ForecastTurn | null = null
+    let supersedingTurn: ForecastTurn | null = null
     for (const candidate of turns.slice(index + 1)) {
       if (candidate.sender !== source.sender) {
         response = candidate
@@ -679,7 +714,7 @@ export function evaluateConditionalReplyDelayBucket(opportunities: ReplyOpportun
   }
 }
 
-export function evaluateNextWindowActivity(windows: AdaptiveWindow[]): ActivityTaskResult {
+export function evaluateNextWindowActivity(windows: ForecastWindow[]): ActivityTaskResult {
   const values = windows.map((bucket) => ({
     bucket,
     value: bucket.activeDays > 0 ? bucket.messageCount / bucket.activeDays : 0,

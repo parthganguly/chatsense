@@ -1,8 +1,8 @@
 import { Capacitor } from "@capacitor/core"
-import { analyzeReport, IMPORT_FALLBACK_MESSAGE, type AnalysisRequest, type AnalysisResult, type ReportAnalysis } from "./analyzeImport"
+import { describeReport, IMPORT_FALLBACK_MESSAGE, type AnalysisRequest, type AnalysisResult, type ReportAnalysis } from "./analyzeImport"
 import { ImportError } from "./readWhatsAppExport"
 
-function usesLegacyAndroidWebView(): boolean {
+export function usesLegacyAndroidWebView(): boolean {
   if (Capacitor.getPlatform() !== "android") return false
   const chromiumVersion = navigator.userAgent.match(/\bChrome\/(\d+)/)
   return chromiumVersion !== null && Number(chromiumVersion[1]) <= 83
@@ -23,7 +23,7 @@ export function analyzeInWorker(request: AnalysisRequest, signal: AbortSignal): 
         return
       }
       try {
-        resolve(analyzeReport(request.text, request.referenceNowMs))
+        resolve(describeReport(request.text, request.referenceNowMs))
       } catch (error) {
         reject(error)
       }

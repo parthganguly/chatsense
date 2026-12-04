@@ -1,4 +1,4 @@
-import type { ChatAnalysis } from "@chatsense/core"
+import type { DescriptiveChatAnalysis } from "@chatsense/core"
 import { Caveat, FigureBox, FolioRow } from "@/components/analytics/folio"
 import { NarrativeSection } from "@/components/analytics/NarrativeSection"
 import { buildToneMap, ParticipantMark, toneAt, toneFor, type ToneMap } from "@/components/analytics/participants"
@@ -7,7 +7,7 @@ import { ShareBar } from "@/components/charts/ReadFigures"
 import { formatDecimal, formatMinutes, formatNumber, formatPercent } from "@/utils/formatting"
 
 /** Counted sender switches (previous sender to next sender): approximate in groups. */
-function ReplyEdges({ analysis, tones }: { analysis: ChatAnalysis; tones: ToneMap }) {
+function ReplyEdges({ analysis, tones }: { analysis: DescriptiveChatAnalysis; tones: ToneMap }) {
   const edges = [...analysis.replyEdges].sort((left, right) => right.count - left.count)
   if (!edges.length) return null
   const isGroup = analysis.participants.length > 2
@@ -49,7 +49,7 @@ function ReplyEdges({ analysis, tones }: { analysis: ChatAnalysis; tones: ToneMa
   )
 }
 
-export function PeopleScreen({ analysis }: { analysis: ChatAnalysis }) {
+export function PeopleScreen({ analysis }: { analysis: DescriptiveChatAnalysis }) {
   const { participants } = analysis
   const summaries = new Map(analysis.relationshipDynamics.participantSummaries.map((summary) => [summary.sender, summary]))
   const tones = buildToneMap(participants.map((participant) => participant.sender))

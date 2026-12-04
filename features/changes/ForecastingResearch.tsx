@@ -1,4 +1,5 @@
 import type { ForecastingPromotionDecision, ForecastingResearchReport } from "@chatsense/core"
+import type { ResearchState } from "@/features/import/evaluateResearchInWorker"
 import { Badge, FolioCard, StatGrid, StatTile } from "@/components/analytics/folio"
 import { FORECASTING_ID } from "@/components/navigation/navigationTypes"
 import { baselineLabel, formatForecastStatus, formatNumber, formatPromotionState } from "@/utils/formatting"
@@ -31,7 +32,43 @@ function TaskRow({ title, meta, promotion }: { title: string; meta: string; prom
  * prediction. Every status, reason and count comes from the core's report; the
  * safety wording renders verbatim.
  */
-export function ForecastingResearch({ report }: { report: ForecastingResearchReport }) {
+export function ForecastingResearch({ research, onRequest, onCancel, importing }: {
+  research: ResearchState
+  onRequest: () => void
+  onCancel: () => void
+  importing: boolean
+}) {
+  const report = research.status === "ready" ? research.result : null
+  return (
+    <section aria-labelledby={FORECASTING_ID} className="forecast-section">
+      <div className="forecast-head">
+        <h2 id={FORECASTING_ID} className="section-h2" tabIndex={-1}>
+          Forecasting research gate
+        </h2>
+        {report && (report.summary.productPromotion ? <Badge kind="ok">Promoted</Badge> : <Badge kind="warn">Not promoted · {formatForecastStatus(report.status)}</Badge>)}
+      </div>
+      {report ? <ResearchDetails report={report} /> : (
+        <>
+          <p className="section-lead">ChatSense has no validated live prediction. You can run a local backtest of this export’s history.</p>
+          <p role="status" className="folio-sub">
+            {research.status === "running" ? "Running the local backtest…" :
+              research.status === "unavailable" ? "The local backtest could not finish. Research results are unavailable." :
+              "There is no completed backtest for this export."}
+          </p>
+          {research.status === "running" ? (
+            <button type="button" className="btn-pill" onClick={onCancel}>Cancel backtest</button>
+          ) : (
+            <button type="button" className="btn-pill" disabled={importing} onClick={onRequest}>
+              {research.status === "unavailable" ? "Retry local backtest" : "Run local backtest"}
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+function ResearchDetails({ report }: { report: ForecastingResearchReport }) {
   const { summary, validationEvidence: evidence, tasks, safety, opportunities } = report
   const reply = opportunities.reply
   const censoring = [
@@ -46,13 +83,7 @@ export function ForecastingResearch({ report }: { report: ForecastingResearchRep
   ]
 
   return (
-    <section aria-labelledby={FORECASTING_ID} className="forecast-section">
-      <div className="forecast-head">
-        <h2 id={FORECASTING_ID} className="section-h2" tabIndex={-1}>
-          Forecasting research gate
-        </h2>
-        {summary.productPromotion ? <Badge kind="ok">Promoted</Badge> : <Badge kind="warn">Not promoted · {formatForecastStatus(report.status)}</Badge>}
-      </div>
+    <>
       <p className="section-lead">
         ChatSense has no validated live prediction. Backtesting mechanics are audited locally against conservative gates; more messages in one export cannot by
         themselves clear real-world validation.
@@ -105,6 +136,6 @@ export function ForecastingResearch({ report }: { report: ForecastingResearchRep
         <p>{safety.noMotive}</p>
         <p className="caveat-muted">{safety.syntheticLimit}</p>
       </div>
-    </section>
+    </>
   )
 }
