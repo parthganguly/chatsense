@@ -264,20 +264,65 @@ interface ReplyContext {
   startsThread: boolean
 }
 
-interface BinaryExample {
-  context: ReplyContext
-  outcome: boolean
+// The estimators use only label frequencies. Keep integer counts, then apply
+// the original smoothing at prediction time. Each horizon has its own history.
+class OutcomeCounts<T> {
+  total = 0
+  private readonly counts = new Map<T, number>()
+
+  count(label: T): number {
+    return this.counts.get(label) ?? 0
+  }
+
+  update(label: T, delta: 1 | -1): void {
+    this.counts.set(label, this.count(label) + delta)
+    this.total += delta
+  }
+}
+
+interface ContextCounts<T> {
+  participant: OutcomeCounts<T>
+  localTime: OutcomeCounts<T>
+}
+
+class ReplyHistory<T> {
+  readonly all = new OutcomeCounts<T>()
+  readonly recent = new OutcomeCounts<T>()
+  private readonly recentLabels: T[] = []
+  private readonly people = new Map<string, { all: OutcomeCounts<T>; periods: Map<string, OutcomeCounts<T>> }>()
+
+  forContext(context: ReplyContext): ContextCounts<T> {
+    let person = this.people.get(context.participant)
+    if (!person) {
+      person = { all: new OutcomeCounts<T>(), periods: new Map() }
+      this.people.set(context.participant, person)
+    }
+    // Only the two canonical day kinds and four time buckets form this key.
+    const period = context.day + "/" + context.time
+    let localTime = person.periods.get(period)
+    if (!localTime) {
+      localTime = new OutcomeCounts<T>()
+      person.periods.set(period, localTime)
+    }
+    return { participant: person.all, localTime }
+  }
+
+  record(scope: ContextCounts<T>, label: T): void {
+    this.all.update(label, 1)
+    scope.participant.update(label, 1)
+    scope.localTime.update(label, 1)
+    this.recent.update(label, 1)
+    this.recentLabels.push(label)
+    if (this.recentLabels.length > FORECASTING_RECENT_WINDOW_SIZE) {
+      this.recent.update(this.recentLabels.shift()!, -1)
+    }
+  }
 }
 
 interface BinaryPrediction {
   outcome: boolean
   probability: number
   participantContext: string
-}
-
-interface DelayExample {
-  context: ReplyContext
-  bucket: DelayBucketLabel
 }
 
 interface DelayPrediction {
@@ -445,7 +490,8 @@ export function evaluateReplyWithinHorizon(
   horizonMinutes: number,
   validationEvidence: ExternalValidationEvidence = buildExternalValidationEvidence({}, opportunities.length),
 ): BinaryForecastResult {
-  const prior: BinaryExample[] = []
+  const prior = new ReplyHistory<boolean>()
+  const byThreadStart = [new OutcomeCounts<boolean>(), new OutcomeCounts<boolean>()]
   const predictions: Record<BinaryEstimatorKey, BinaryPrediction[]> = {
     global: [],
     participant: [],
@@ -466,9 +512,11 @@ export function evaluateReplyWithinHorizon(
     if (!outcome.eligible || outcome.outcome === null) continue
     eligibleCount += 1
     const context = replyContext(opportunity)
+    const scope = prior.forContext(context)
+    const threadCounts = byThreadStart[Number(context.startsThread)]
 
-    if (prior.length >= FORECASTING_WARM_UP_REPLY_OPPORTUNITIES) {
-      const predicted = binaryProbabilities(prior, context)
+    if (prior.all.total >= FORECASTING_WARM_UP_REPLY_OPPORTUNITIES) {
+      const predicted = binaryProbabilities(prior, scope, threadCounts)
       for (const key of Object.keys(predictions) as Array<keyof typeof predictions>) {
         predictions[key].push({ outcome: outcome.outcome, probability: predicted[key], participantContext: context.participant })
       }
@@ -481,7 +529,8 @@ export function evaluateReplyWithinHorizon(
       })
     }
 
-    prior.push({ context, outcome: outcome.outcome })
+    prior.record(scope, outcome.outcome)
+    threadCounts.update(outcome.outcome, 1)
   }
 
   const metrics = {
@@ -535,7 +584,7 @@ export function evaluateReplyWithinHorizon(
 
 export function evaluateConditionalReplyDelayBucket(opportunities: ReplyOpportunity[]): DelayBucketTaskResult {
   const observed = opportunities.filter((opportunity) => opportunity.delayMinutes !== null)
-  const prior: DelayExample[] = []
+  const prior = new ReplyHistory<DelayBucketLabel>()
   const predictions: Record<DelayEstimatorKey, DelayPrediction[]> = {
     global: [],
     participant: [],
@@ -548,8 +597,9 @@ export function evaluateConditionalReplyDelayBucket(opportunities: ReplyOpportun
   for (const opportunity of observed) {
     const bucket = bucketForDelay(opportunity.delayMinutes!)
     const context = replyContext(opportunity)
-    if (prior.length >= FORECASTING_WARM_UP_REPLY_OPPORTUNITIES) {
-      const distributions = delayDistributions(prior, context)
+    const scope = prior.forContext(context)
+    if (prior.all.total >= FORECASTING_WARM_UP_REPLY_OPPORTUNITIES) {
+      const distributions = delayDistributions(prior, scope)
       for (const key of Object.keys(predictions) as Array<keyof typeof predictions>) {
         predictions[key].push({ bucket, distribution: distributions[key] })
       }
@@ -561,7 +611,7 @@ export function evaluateConditionalReplyDelayBucket(opportunities: ReplyOpportun
         distributions,
       })
     }
-    prior.push({ context, bucket })
+    prior.record(scope, bucket)
   }
 
   const baselines = {
@@ -783,22 +833,15 @@ export function assessReplyHorizonPromotion(input: {
 }
 
 function binaryProbabilities(
-  prior: BinaryExample[],
-  context: ReplyContext,
+  prior: ReplyHistory<boolean>,
+  scope: ContextCounts<boolean>,
+  threadCounts: OutcomeCounts<boolean>,
 ): Record<BinaryEstimatorKey, number> {
-  const global = smoothedBinaryRate(prior)
-  const participantExamples = prior.filter((example) => example.context.participant === context.participant)
-  const recentExamples = prior.slice(-FORECASTING_RECENT_WINDOW_SIZE)
-  const contextExamples = participantExamples.filter(
-    (example) => example.context.day === context.day && example.context.time === context.time,
-  )
-  const threadExamples = prior.filter((example) => example.context.startsThread === context.startsThread)
-  const participant =
-    participantExamples.length >= FORECASTING_MIN_PARTICIPANT_SAMPLES ? smoothedBinaryRate(participantExamples) : global
-  const recent = recentExamples.length ? smoothedBinaryRate(recentExamples) : global
-  const timeContext =
-    contextExamples.length >= FORECASTING_MIN_CONTEXT_SAMPLES ? smoothedBinaryRate(contextExamples) : participant
-  const thread = threadExamples.length >= FORECASTING_MIN_CONTEXT_SAMPLES ? smoothedBinaryRate(threadExamples) : global
+  const global = smoothedBinaryRate(prior.all)
+  const participant = scope.participant.total >= FORECASTING_MIN_PARTICIPANT_SAMPLES ? smoothedBinaryRate(scope.participant) : global
+  const recent = prior.recent.total ? smoothedBinaryRate(prior.recent) : global
+  const timeContext = scope.localTime.total >= FORECASTING_MIN_CONTEXT_SAMPLES ? smoothedBinaryRate(scope.localTime) : participant
+  const thread = threadCounts.total >= FORECASTING_MIN_CONTEXT_SAMPLES ? smoothedBinaryRate(threadCounts) : global
   const candidate = clampProbability((global + participant * 2 + recent + timeContext * 2 + thread) / 7)
   return {
     global: clampProbability(global),
@@ -810,20 +853,15 @@ function binaryProbabilities(
 }
 
 function delayDistributions(
-  prior: DelayExample[],
-  context: ReplyContext,
+  prior: ReplyHistory<DelayBucketLabel>,
+  scope: ContextCounts<DelayBucketLabel>,
 ): Record<DelayEstimatorKey, Record<string, number>> {
-  const global = smoothedBucketDistribution(prior)
-  const participantExamples = prior.filter((example) => example.context.participant === context.participant)
-  const recentExamples = prior.slice(-FORECASTING_RECENT_WINDOW_SIZE)
-  const contextExamples = participantExamples.filter(
-    (example) => example.context.day === context.day && example.context.time === context.time,
-  )
+  const global = smoothedBucketDistribution(prior.all)
   const participant =
-    participantExamples.length >= FORECASTING_MIN_PARTICIPANT_SAMPLES ? smoothedBucketDistribution(participantExamples) : global
-  const recent = recentExamples.length ? smoothedBucketDistribution(recentExamples) : global
+    scope.participant.total >= FORECASTING_MIN_PARTICIPANT_SAMPLES ? smoothedBucketDistribution(scope.participant) : global
+  const recent = prior.recent.total ? smoothedBucketDistribution(prior.recent) : global
   const timeContext =
-    contextExamples.length >= FORECASTING_MIN_CONTEXT_SAMPLES ? smoothedBucketDistribution(contextExamples) : participant
+    scope.localTime.total >= FORECASTING_MIN_CONTEXT_SAMPLES ? smoothedBucketDistribution(scope.localTime) : participant
   return {
     global,
     participant,
@@ -1218,18 +1256,18 @@ export function assertNoForecastingLeakage(records: Array<{ predictionTime: stri
   }
 }
 
-function smoothedBinaryRate(examples: BinaryExample[]): number {
-  const positives = examples.filter((example) => example.outcome).length
-  return (positives + FORECASTING_SMOOTHING_ALPHA) / (examples.length + FORECASTING_SMOOTHING_ALPHA + FORECASTING_SMOOTHING_BETA)
+function smoothedBinaryRate(counts: OutcomeCounts<boolean>): number {
+  const positives = counts.count(true)
+  return (positives + FORECASTING_SMOOTHING_ALPHA) / (counts.total + FORECASTING_SMOOTHING_ALPHA + FORECASTING_SMOOTHING_BETA)
 }
 
-function smoothedBucketDistribution(examples: DelayExample[]): Record<string, number> {
+function smoothedBucketDistribution(counts: OutcomeCounts<DelayBucketLabel>): Record<string, number> {
   const labels = FORECASTING_DELAY_BUCKETS.map((bucket) => bucket.label)
-  const denominator = examples.length + labels.length * FORECASTING_SMOOTHING_ALPHA
+  const denominator = counts.total + labels.length * FORECASTING_SMOOTHING_ALPHA
   return Object.fromEntries(
     labels.map((label) => [
       label,
-      (examples.filter((example) => example.bucket === label).length + FORECASTING_SMOOTHING_ALPHA) / denominator,
+      (counts.count(label) + FORECASTING_SMOOTHING_ALPHA) / denominator,
     ]),
   )
 }
@@ -1270,8 +1308,7 @@ function maxProbabilityLabel(distribution: Record<string, number>): DelayBucketL
   )
 }
 
-// Each eligible outcome enters its history after prediction. Derive its local
-// time and participant once so matching earlier examples never reparses dates.
+// Group each opportunity by the participant and local time used for prediction.
 function replyContext(opportunity: ReplyOpportunity): ReplyContext {
   return {
     participant: opportunity.expectedResponder ?? opportunity.observedResponder ?? opportunity.sourceSender,
