@@ -10,7 +10,7 @@ import {
 } from "./nativeSharedFile"
 
 export type SharedFileBridgeHandlers = {
-  onFile(file: File): void | Promise<void>
+  onFile(name: string, read: () => Promise<File>): void | Promise<void>
   onError(message: string): void
 }
 
@@ -117,10 +117,9 @@ export function subscribeToSharedFileBridge(
     deliveredIds.add(sharedFile.id)
 
     try {
-      const file = await nativeSharedFileToFile(sharedFile, dependencies)
-      if (!disposed) {
-        await handlers.onFile(file)
-      }
+      // Enter the import lifecycle before starting the local transfer. This
+      // makes an earlier Android share supersedable even if its read is slow.
+      await handlers.onFile(sharedFile.name || DEFAULT_IMPORT_NAME, () => nativeSharedFileToFile(sharedFile, dependencies))
     } catch (error) {
       if (!disposed) {
         handlers.onError(error instanceof Error ? sharedFileErrorMessage({ code: error.message }) : sharedFileErrorMessage({}))

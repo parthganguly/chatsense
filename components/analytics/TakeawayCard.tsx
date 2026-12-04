@@ -1,49 +1,41 @@
-import { Sparkles } from "lucide-react"
 import {
   NARRATIVE_TAKEAWAY_SAFETY_LINE,
   takeawayConfidenceLabel,
   type HumanTakeaway,
-  type TakeawayTone,
 } from "@chatsense/core"
+import { REPORT_HEADING_ID } from "@/components/navigation/navigationTypes"
 
-const toneAccent: Record<TakeawayTone, string> = {
-  balanced: "border-emerald-600",
-  uneven: "border-violet-600",
-  changed: "border-cyan-600",
-  stable: "border-emerald-600",
-  limited: "border-slate-300",
-  caution: "border-amber-600",
-}
-
-export function TakeawayCard({ takeaway }: { takeaway: HumanTakeaway }) {
+/**
+ * One plain-language takeaway per destination, rendered from the core's
+ * HumanTakeaway verbatim. With `heading` it opens a destination (Changes,
+ * People, Rhythm); without it, it sits inside the Overview totals under the
+ * Read. Its evidence bullets fold away; the short safety line always shows.
+ */
+export function TakeawayCard({ takeaway, heading }: { takeaway: HumanTakeaway; heading?: string }) {
   return (
-    <section
-      aria-label={takeaway.title}
-      className={`rounded-lg border border-slate-200 border-l-4 ${toneAccent[takeaway.tone]} bg-white p-4 shadow-sm`}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-xs font-semibold text-emerald-800">
-          <Sparkles className="mr-1 inline h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-          {takeaway.title}
-        </p>
-        <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
-          {takeawayConfidenceLabel(takeaway.confidence)}
-        </span>
+    <section aria-label={takeaway.title} className="takeaway">
+      <div className="read-meta-row">
+        <span>{takeaway.title}</span>
+        <span className={`conf-pill${takeaway.confidence === "limited" ? " limited" : ""}`}>{takeawayConfidenceLabel(takeaway.confidence)}</span>
       </div>
-      <h2 className="mt-2 break-words text-lg font-bold leading-6 text-slate-950">{takeaway.oneLineRead}</h2>
-      <p className="mt-2 break-words text-sm leading-6 text-slate-600">{takeaway.whatThisMeans}</p>
-      <p className="mt-3 text-[11px] font-semibold text-slate-500">What supports this</p>
-      <ul className="mt-1 space-y-0.5">
-        {takeaway.whyItLooksThatWay.slice(0, 3).map((reason) => (
-          <li key={reason} className="flex gap-2 break-words text-xs leading-5 text-slate-500">
-            <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-slate-400" aria-hidden="true" />
-            <span className="min-w-0">{reason}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 border-t border-slate-100 pt-2 text-[11px] leading-4 text-slate-400">
-        {NARRATIVE_TAKEAWAY_SAFETY_LINE}
-      </p>
+      {heading ? (
+        <h1 id={REPORT_HEADING_ID} className="read-h1" tabIndex={-1}>
+          {heading}
+        </h1>
+      ) : null}
+      <p className={heading ? "read-summary" : "section-lead strong-lead"}>{takeaway.oneLineRead}</p>
+      <p className="section-lead">{takeaway.whatThisMeans}</p>
+      <details className="fold fold-flush">
+        <summary>What supports this</summary>
+        <div className="fold-body">
+          <ul className="col-list">
+            {takeaway.whyItLooksThatWay.map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+        </div>
+      </details>
+      <p className="takeaway-safety">{NARRATIVE_TAKEAWAY_SAFETY_LINE}</p>
     </section>
   )
 }

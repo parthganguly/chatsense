@@ -12,10 +12,11 @@ Every published APK must have two companion forms of provenance:
 
 APKs and checksum files are release artifacts. Do not commit them to Git.
 
-## Automated workflow
+## Manually dispatched workflow
 
-`.github/workflows/release-debug-apk.yml` runs on every push to `main` and can
-also be started manually with `workflow_dispatch`. Before publishing, it:
+`.github/workflows/release-debug-apk.yml` runs through `workflow_dispatch` after
+the owner approves public distribution. Ordinary CI continues on pushes to
+`main` and pull requests targeting it. Before publishing, the release workflow:
 
 1. installs dependencies with Node 22, Python 3.13, and Java 21;
 2. runs lint, type checking, JavaScript and Python tests, parity tests,
@@ -54,8 +55,8 @@ Every APK must be tied to a specific commit.
 
 ## Manual local release
 
-Use this only for a commit whose APK was built and verified locally. Start from
-a clean worktree on the exact source commit.
+Use this after the owner approves public distribution of an APK built and
+verified locally. Start from a clean worktree on the exact source commit.
 
 ```powershell
 $apk = Resolve-Path "android/app/build/outputs/apk/debug/app-debug.apk"

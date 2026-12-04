@@ -10,6 +10,9 @@
 
 export const ONBOARDING_PROMISE = "See observable communication patterns from a WhatsApp export."
 
+export const ONBOARDING_LEAD =
+  "Open a WhatsApp export on your device to inspect reply pace, restarts, pauses, and where the record runs out."
+
 export const ONBOARDING_WHAT_YOU_SEE = {
   title: "What you'll see",
   intro:
@@ -19,7 +22,7 @@ export const ONBOARDING_WHAT_YOU_SEE = {
     "Rhythm, pauses, and the longest silences",
     "Changes between earlier and later periods",
     "Reply timing patterns for each person",
-    "Evidence-backed takeaways on every tab",
+    "Evidence-backed takeaways on every view",
   ],
 } as const
 
@@ -50,10 +53,10 @@ export const ONBOARDING_EXPORT_STEPS = {
     "Pick Without media",
     "Select the exported .txt (or ZIP) file in ChatSense",
   ],
-  note: "Without media is recommended; ChatSense only reads the text export, so large media exports are not needed.",
+  note: "Without media is recommended; ChatSense only reads the text export, so large media exports are not needed. On Android, you can also share an export directly to ChatSense from WhatsApp.",
 } as const
 
 export const ONBOARDING_DEMO = {
   button: "Try demo export",
-  note: "Loads a committed synthetic example conversation. No real chat data.",
+  note: "Loads a committed synthetic example conversation through the same local pipeline. No real chat data.",
 } as const

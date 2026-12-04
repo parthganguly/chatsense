@@ -1,168 +1,161 @@
 "use client"
 
-import { useRef, type ReactNode } from "react"
-import {
-  AlertCircle,
-  Eye,
-  EyeOff,
-  Import,
-  ListOrdered,
-  Loader2,
-  MessagesSquare,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react"
+import { useEffect, useRef } from "react"
+import { BrandMark } from "@/components/navigation/DesktopRail"
 import {
   ONBOARDING_CANNOT_TELL,
   ONBOARDING_DEMO,
   ONBOARDING_EXPORT_STEPS,
+  ONBOARDING_LEAD,
   ONBOARDING_PRIVACY,
   ONBOARDING_PROMISE,
   ONBOARDING_WHAT_YOU_SEE,
 } from "./onboardingCopy"
-import { WHATSAPP_EXPORT_ACCEPT } from "./readWhatsAppExport"
 
+export const IMPORT_HEADING_ID = "import-heading"
+
+/**
+ * Private arrival: what the app does, what it cannot say, and where the data
+ * goes, before anything is chosen. The file picker itself lives at the app
+ * root so a share or a "choose another file" action reaches the same input.
+ */
 export function ImportScreen({
   error,
   isLoading,
-  onFileUpload,
+  loadingName,
+  focusNonce,
+  onChooseFile,
   onDemoImport,
+  onCancel,
+  onDismissError,
 }: {
   error: string | null
   isLoading: boolean
-  onFileUpload: (file: File) => void
+  loadingName: string
+  /** Bumped after Clear or Cancel; moves focus to the heading once per change. */
+  focusNonce: number
+  onChooseFile: () => void
   onDemoImport: () => void
+  onCancel: () => void
+  onDismissError: () => void
 }) {
-  const fileInputRef = useRef<HTMLInputElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    if (focusNonce > 0) headingRef.current?.focus()
+  }, [focusNonce])
 
   return (
-    <div className="h-full overflow-y-auto bg-[#f8faf8]">
-      <div className="mx-auto flex max-w-xl flex-col gap-6 px-5 pb-8 pt-[max(2rem,env(safe-area-inset-top))]">
-        <header>
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-emerald-700 text-white">
-            <MessagesSquare className="h-6 w-6" />
-          </div>
-          <h1 className="text-3xl font-bold text-slate-900">ChatSense</h1>
-          <p className="mt-2 max-w-sm text-base leading-6 text-slate-600">{ONBOARDING_PROMISE}</p>
-        </header>
+    <div className="import-shell">
+      <header>
+        <BrandMark />
+      </header>
 
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept={WHATSAPP_EXPORT_ACCEPT}
-          className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            if (file) onFileUpload(file)
-          }}
-        />
+      <main id="main-content">
+        <h1 id={IMPORT_HEADING_ID} ref={headingRef} className="serif-h1" tabIndex={-1}>
+          {ONBOARDING_PROMISE}
+        </h1>
+        <p className="lead">{ONBOARDING_LEAD}</p>
 
         <section aria-label="Import actions">
-          <button
-            type="button"
-            disabled={isLoading}
-            onClick={() => fileInputRef.current?.click()}
-            className="flex min-h-36 w-full flex-col items-center justify-center rounded-lg border border-dashed border-emerald-500 bg-white px-6 py-6 text-center shadow-sm transition hover:bg-emerald-50 disabled:cursor-wait disabled:opacity-70"
-          >
-            {isLoading ? (
-              <>
-                <Loader2 className="h-9 w-9 animate-spin text-emerald-700" />
-                <span className="mt-3 text-lg font-semibold">Analyzing export</span>
-                <span className="mt-1 text-sm text-slate-500">Everything stays on this device</span>
-              </>
-            ) : (
-              <>
-                <Import className="h-9 w-9 text-emerald-700" />
-                <span className="mt-3 text-lg font-semibold">Choose WhatsApp export</span>
-                <span className="mt-1 text-sm text-slate-500">ZIP or TXT</span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            disabled={isLoading}
-            onClick={onDemoImport}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-800 shadow-sm transition hover:bg-slate-50 disabled:cursor-wait disabled:opacity-70"
-          >
-            <Sparkles className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-            {ONBOARDING_DEMO.button}
-          </button>
-          <p className="mt-2 text-center text-xs leading-5 text-slate-500">{ONBOARDING_DEMO.note}</p>
-
-          {error && (
-            <div className="mt-4 flex gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
+          {isLoading ? (
+            <div className="status-card" role="status">
+              <div className="loading-row">
+                <div className="spinner" aria-hidden="true" />
+                <div className="loading-text">
+                  <div className="strong">Reading export locally…</div>
+                  <div className="folio-sub break-any">
+                    <bdi>{loadingName || "Analyzing timestamps and senders in memory"}</bdi>
+                  </div>
+                </div>
+              </div>
+              <div className="status-actions">
+                <button type="button" className="btn-pill" onClick={onCancel}>
+                  Cancel
+                </button>
+              </div>
             </div>
-          )}
+          ) : null}
+
+          <div role="alert" aria-live="assertive" aria-atomic="true">
+            {error ? (
+              <div className="error-banner">
+                <div className="error-banner-head">
+                  <strong>Could not read that export</strong>
+                  <button type="button" className="btn-pill btn-compact" onClick={onDismissError}>
+                    Dismiss
+                  </button>
+                </div>
+                <p>{error}</p>
+                <div className="error-actions">
+                  <button type="button" className="btn-pill-ink" onClick={onChooseFile}>
+                    Select another file
+                  </button>
+                  <button type="button" className="btn-pill" onClick={onDemoImport}>
+                    {ONBOARDING_DEMO.button}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="action-stack">
+            <button type="button" className="btn-ink" disabled={isLoading} onClick={onChooseFile}>
+              <span>Choose WhatsApp export</span>
+              <small>ZIP or TXT</small>
+            </button>
+            <button type="button" className="btn-paper" disabled={isLoading} onClick={onDemoImport}>
+              <span>{ONBOARDING_DEMO.button}</span>
+              <small>Committed synthetic example</small>
+            </button>
+          </div>
+          <p className="demo-note">{ONBOARDING_DEMO.note}</p>
         </section>
 
-        <OnboardingCard icon={<Eye className="h-4 w-4 text-emerald-700" aria-hidden="true" />} title={ONBOARDING_WHAT_YOU_SEE.title}>
-          <p className="text-sm leading-6 text-slate-600">{ONBOARDING_WHAT_YOU_SEE.intro}</p>
-          <ul className="mt-3 space-y-1.5">
-            {ONBOARDING_WHAT_YOU_SEE.bullets.map((bullet) => (
-              <li key={bullet} className="flex gap-2 text-sm leading-5 text-slate-600">
-                <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-emerald-600" aria-hidden="true" />
-                <span className="min-w-0">{bullet}</span>
-              </li>
-            ))}
-          </ul>
-        </OnboardingCard>
+        <dl className="colophon">
+          <div className="col-row">
+            <dt>{ONBOARDING_WHAT_YOU_SEE.title}</dt>
+            <dd>
+              {ONBOARDING_WHAT_YOU_SEE.intro}
+              <ul className="col-list">
+                {ONBOARDING_WHAT_YOU_SEE.bullets.map((bullet) => (
+                  <li key={bullet}>{bullet}</li>
+                ))}
+              </ul>
+            </dd>
+          </div>
+          <div className="col-row">
+            <dt>{ONBOARDING_CANNOT_TELL.title}</dt>
+            <dd>
+              {ONBOARDING_CANNOT_TELL.lines.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </dd>
+          </div>
+          <div className="col-row">
+            <dt>{ONBOARDING_PRIVACY.title}</dt>
+            <dd>
+              {ONBOARDING_PRIVACY.lines.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </dd>
+          </div>
+        </dl>
 
-        <OnboardingCard icon={<EyeOff className="h-4 w-4 text-amber-700" aria-hidden="true" />} title={ONBOARDING_CANNOT_TELL.title}>
-          {ONBOARDING_CANNOT_TELL.lines.map((line) => (
-            <p key={line} className="mt-1 text-sm leading-6 text-slate-600 first:mt-0">
-              {line}
-            </p>
-          ))}
-        </OnboardingCard>
+        <details className="fold">
+          <summary>{ONBOARDING_EXPORT_STEPS.title}</summary>
+          <div className="fold-body">
+            <ol className="steps-ol">
+              {ONBOARDING_EXPORT_STEPS.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+            <p className="folio-sub">{ONBOARDING_EXPORT_STEPS.note}</p>
+          </div>
+        </details>
 
-        <OnboardingCard icon={<ShieldCheck className="h-4 w-4 text-emerald-700" aria-hidden="true" />} title={ONBOARDING_PRIVACY.title}>
-          {ONBOARDING_PRIVACY.lines.map((line) => (
-            <p key={line} className="mt-1 text-sm leading-6 text-slate-600 first:mt-0">
-              {line}
-            </p>
-          ))}
-        </OnboardingCard>
-
-        <OnboardingCard icon={<ListOrdered className="h-4 w-4 text-emerald-700" aria-hidden="true" />} title={ONBOARDING_EXPORT_STEPS.title}>
-          <ol className="space-y-1.5">
-            {ONBOARDING_EXPORT_STEPS.steps.map((step, index) => (
-              <li key={step} className="flex gap-2 text-sm leading-5 text-slate-600">
-                <span className="w-4 shrink-0 font-semibold text-emerald-800">{index + 1}.</span>
-                <span className="min-w-0">{step}</span>
-              </li>
-            ))}
-          </ol>
-          <p className="mt-3 text-xs leading-5 text-slate-500">{ONBOARDING_EXPORT_STEPS.note}</p>
-        </OnboardingCard>
-
-        <footer className="flex items-center gap-2 border-t border-slate-200 pt-4 text-xs leading-5 text-slate-500">
-          <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-          <span>No upload. No account. Patterns are observations, not proof of intent.</span>
-        </footer>
-      </div>
+        <p className="import-footer folio-sub">No upload. No account. Patterns are observations, not proof of intent.</p>
+      </main>
     </div>
-  )
-}
-
-function OnboardingCard({
-  icon,
-  title,
-  children,
-}: {
-  icon: ReactNode
-  title: string
-  children: ReactNode
-}) {
-  return (
-    <section aria-label={title} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-      <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-        {icon}
-        {title}
-      </h2>
-      <div className="mt-2">{children}</div>
-    </section>
   )
 }

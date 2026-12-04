@@ -1,103 +1,162 @@
-import { ArrowRight } from "lucide-react"
-import { formatDuration, type ChatAnalysis } from "@chatsense/core"
-import { DataRow } from "@/components/analytics/DataRow"
+import type { ChatAnalysis } from "@chatsense/core"
+import { Caveat, FigureBox, FolioRow } from "@/components/analytics/folio"
 import { NarrativeSection } from "@/components/analytics/NarrativeSection"
-import { ProgressRow } from "@/components/analytics/ProgressRow"
-import { SectionHeading } from "@/components/analytics/SectionHeading"
+import { buildToneMap, ParticipantMark, toneAt, toneFor, type ToneMap } from "@/components/analytics/participants"
 import { TakeawayCard } from "@/components/analytics/TakeawayCard"
-import { formatNumber } from "@/utils/formatting"
+import { ShareBar } from "@/components/charts/ReadFigures"
+import { formatDecimal, formatMinutes, formatNumber, formatPercent } from "@/utils/formatting"
+
+/** Counted sender switches (previous sender to next sender): approximate in groups. */
+function ReplyEdges({ analysis, tones }: { analysis: ChatAnalysis; tones: ToneMap }) {
+  const edges = [...analysis.replyEdges].sort((left, right) => right.count - left.count)
+  if (!edges.length) return null
+  const isGroup = analysis.participants.length > 2
+  const total = edges.reduce((sum, edge) => sum + edge.count, 0)
+  return (
+    <>
+      <h3 className="section-h3">{isGroup ? "Approximate group sender-switch paths" : "Observed sender-switch pairs"}</h3>
+      <p className="section-lead">
+        {isGroup
+          ? "In group chats, WhatsApp exports do not link quote-replies reliably. Each row counts consecutive sender switches (previous sender → next sender) and is an approximation, not proof of who addressed whom."
+          : "Counts consecutive sender switches observed in this export (previous sender → next sender)."}
+      </p>
+      <div className="folio-card">
+        {edges.map((edge, index) => (
+          <FolioRow
+            key={`${edge.from}→${edge.to}`}
+            main={
+              <>
+                <ParticipantMark tone={toneFor(tones, edge.from, 0)} className="inline" />
+                <strong>
+                  <bdi>{edge.from}</bdi>
+                </strong>
+                <span className="muted"> → </span>
+                <ParticipantMark tone={toneFor(tones, edge.to, index + 1)} className="inline" />
+                <strong>
+                  <bdi>{edge.to}</bdi>
+                </strong>
+              </>
+            }
+            value={
+              <>
+                {formatNumber(edge.count)} <span className="muted weak">({total > 0 ? Math.round((edge.count / total) * 100) : 0}%)</span>
+              </>
+            }
+          />
+        ))}
+      </div>
+    </>
+  )
+}
 
 export function PeopleScreen({ analysis }: { analysis: ChatAnalysis }) {
-  const maxMessages = Math.max(...analysis.participants.map((participant) => participant.messageCount), 1)
-  const participantDynamics = analysis.relationshipDynamics.participantSummaries
-  const isTwoPersonChat = analysis.overview.participantCount === 2
+  const { participants } = analysis
+  const summaries = new Map(analysis.relationshipDynamics.participantSummaries.map((summary) => [summary.sender, summary]))
+  const tones = buildToneMap(participants.map((participant) => participant.sender))
+  const isGroup = participants.length > 2
+  const totalMessages = participants.reduce((sum, participant) => sum + participant.messageCount, 0)
+  const totalTurns = analysis.relationshipDynamics.participantSummaries.reduce((sum, summary) => sum + summary.turnCount, 0)
 
   return (
-    <div className="space-y-7 px-5 py-5">
-      <TakeawayCard takeaway={analysis.narrative.takeaways.people} />
+    <>
+      <TakeawayCard heading="People & contact balance" takeaway={analysis.narrative.takeaways.people} />
 
-      <NarrativeSection
-        eyebrow="Plain-English read"
-        title="Contact maintenance"
-        section={analysis.narrative.sections.people}
-        guardrail={analysis.narrative.guardrail}
-      />
-
-      <section>
-        <SectionHeading eyebrow={`${analysis.participants.length} participants`} title="Who contributes" />
-        <div className="mt-4 space-y-3">
-          {analysis.participants.map((participant) => (
-            <div key={participant.sender} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="truncate text-sm font-semibold text-slate-900">{participant.sender}</h3>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {formatNumber(participant.wordCount)} words | {formatNumber(participant.initiationCount)} thread starts
-                  </p>
-                </div>
-                <span className="shrink-0 text-sm font-bold text-emerald-800">{participant.messageShare}%</span>
-              </div>
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
-                <div
-                  className="h-full rounded-full bg-emerald-600"
-                  style={{ width: `${(participant.messageCount / maxMessages) * 100}%` }}
-                />
-              </div>
-              <div className="mt-3 flex justify-between text-xs text-slate-500">
-                <span>{formatNumber(participant.messageCount)} messages</span>
-                <span>median reply {formatDuration(participant.medianReplyMinutes)}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {isTwoPersonChat ? (
-        <section>
-          <SectionHeading eyebrow="Observable contact patterns" title="Who keeps contact moving" />
-          <div className="mt-4 space-y-4">
-            {participantDynamics.map((participant) => (
-              <div key={participant.sender} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-                <h3 className="text-sm font-semibold text-slate-900">{participant.sender}</h3>
-                <div className="mt-4 space-y-3">
-                  <ProgressRow label="Turn share" value={participant.turnShare} />
-                  <ProgressRow label="Thread-start share" value={participant.threadStartShare} />
-                  <DataRow label="Median reply" value={formatDuration(participant.medianReplyMinutes)} />
-                  <DataRow label="Reconnections after 24h" value={formatNumber(participant.reconnectionCount)} />
-                  <DataRow label="Follow-ups before reply" value={formatNumber(participant.followUpCount)} />
-                </div>
-              </div>
-            ))}
-          </div>
-          <p className="mt-3 text-xs leading-5 text-slate-500">
-            These are observable turn, timing, and restart counts. They do not indicate motive or relationship status.
+      {isGroup ? (
+        <Caveat warn>
+          <p>
+            <strong>Group chat caveat ({formatNumber(participants.length)} participants):</strong> Reply timing and sender-switch paths are approximate because
+            group exports do not reliably record who each message addressed.
           </p>
-        </section>
-      ) : (
-        <section>
-          <SectionHeading eyebrow="Sender switches" title="Approximate interaction paths" />
-          <div className="mt-4 divide-y divide-slate-200 border-y border-slate-200 bg-white">
-            {analysis.replyEdges.length > 0 ? (
-              analysis.replyEdges.slice(0, 12).map((edge) => (
-                <div key={`${edge.from}-${edge.to}`} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="truncate font-medium text-slate-800">{edge.from}</span>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
-                    <span className="truncate text-slate-600">{edge.to}</span>
-                  </div>
-                  <span className="shrink-0 font-semibold text-emerald-800">{formatNumber(edge.count)}</span>
-                </div>
-              ))
-            ) : (
-              <p className="px-4 py-5 text-sm text-slate-600">No sender-switch replies were found.</p>
-            )}
-          </div>
-          <p className="mt-3 text-xs leading-5 text-slate-500">
-            Sender-switch edges in group exports are approximate. They use the immediately previous sender only and
-            do not resolve quoted replies, mentions, or side threads.
-          </p>
-        </section>
-      )}
-    </div>
+        </Caveat>
+      ) : null}
+
+      <FigureBox
+        title="Who contributes"
+        range={`${formatNumber(participants.length)} ${participants.length === 1 ? "person" : "people"}`}
+        after={null}
+      >
+        <ShareBar
+          title="Turn share"
+          unit="turns"
+          total={totalTurns || totalMessages}
+          tones={tones}
+          items={participants.map((participant) => {
+            const summary = summaries.get(participant.sender)
+            return { sender: participant.sender, value: summary?.turnCount ?? participant.messageCount, share: summary?.turnShare ?? participant.messageShare }
+          })}
+        />
+        <ShareBar
+          title="Message share"
+          unit="messages"
+          total={totalMessages}
+          tones={tones}
+          items={participants.map((participant) => ({ sender: participant.sender, value: participant.messageCount, share: participant.messageShare }))}
+        />
+      </FigureBox>
+
+      {participants.map((participant, index) => {
+        const summary = summaries.get(participant.sender)
+        const tone = tones.get(participant.sender) ?? toneAt(index)
+        return (
+          <article key={participant.sender} className="folio-card" aria-label={participant.sender}>
+            <FolioRow
+              heading
+              main={
+                <span className="person-name">
+                  <ParticipantMark tone={tone} className="flat" />
+                  <strong>
+                    <bdi>{participant.sender}</bdi>
+                  </strong>
+                </span>
+              }
+              value={`${formatNumber(participant.messageCount)} msgs (${formatPercent(participant.messageShare)})`}
+            />
+            <FolioRow
+              main="Word count & turns"
+              value={`${formatNumber(participant.wordCount)} words · ${formatNumber(summary?.turnCount ?? participant.messageCount)} turns (${formatPercent(summary?.turnShare ?? participant.messageShare)})`}
+            />
+            <FolioRow
+              main="Average turn shape"
+              value={`${summary?.messagesPerTurn != null ? `${formatDecimal(summary.messagesPerTurn)} msgs/turn` : "—"} · ${summary?.wordsPerTurn != null ? `${formatDecimal(summary.wordsPerTurn)} words/turn` : "—"}`}
+            />
+            <FolioRow
+              main="Conversation thread starts"
+              value={`${formatNumber(summary?.threadStarts ?? participant.initiationCount)} (${formatPercent(summary?.threadStartShare)})`}
+            />
+            <FolioRow
+              main="Median observed reply"
+              value={
+                <>
+                  {formatMinutes(summary?.medianReplyMinutes ?? participant.medianReplyMinutes)}
+                  <span className="muted weak"> (n={formatNumber(summary?.replySampleCount ?? participant.replyCount)})</span>
+                </>
+              }
+            />
+            <FolioRow
+              main="Follow-ups before a reply"
+              value={
+                <>
+                  {formatNumber(summary?.followUpCount)} of {formatNumber(summary?.followUpRelevantTurnCount)} turns ({formatPercent(summary?.followUpRate)})
+                  {summary?.medianFollowUpDelayMinutes != null ? (
+                    <div className="folio-sub">Median delay {formatMinutes(summary.medianFollowUpDelayMinutes)}</div>
+                  ) : null}
+                </>
+              }
+            />
+            <FolioRow
+              main="Observed restarts after 24h+ pauses"
+              value={`${formatNumber(summary?.reconnectionCount)} (${formatPercent(summary?.reconnectionShare)})`}
+            />
+          </article>
+        )
+      })}
+
+      <ReplyEdges analysis={analysis} tones={tones} />
+
+      <NarrativeSection title="Contact maintenance" section={analysis.narrative.sections.people} guardrail={analysis.narrative.guardrail} />
+      <Caveat>
+        <p>{analysis.narrative.takeaways.people.guardrail}</p>
+      </Caveat>
+    </>
   )
 }

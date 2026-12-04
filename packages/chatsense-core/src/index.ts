@@ -35,7 +35,12 @@ export * from "./forecasting"
 export * from "./forecasting-contract"
 export * from "./forecasting-parity"
 export * from "./insight-narrative"
-export { NARRATIVE_TAKEAWAY_SAFETY_LINE } from "./contract"
+export {
+  NARRATIVE_TAKEAWAY_SAFETY_LINE,
+  READ_MIN_COMPARABLE_PAUSES_TO_RANK,
+  READ_UNUSUAL_RANK_MIN_SHARE_PCT,
+  RECONNECTION_GAP_MIN,
+} from "./contract"
 export {
   takeawayConfidenceLabel,
   type HumanTakeaway,
@@ -46,6 +51,7 @@ export {
   buildRelationshipRead,
   completedQuietStretches,
   isEstrangementShaped,
+  rankNotableChanges,
   type CarriedContactLabel,
   type CompletedQuietStretch,
   type OngoingQuiet,

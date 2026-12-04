@@ -72,6 +72,12 @@ jobs:
       - name: Build web shell
         run: npm run build
 
+      - name: Install Chromium for viewport tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Test mobile web experience
+        run: npm run test:viewport -- --workers=2
+
       - name: Test Python reference
         run: python -m pytest
 

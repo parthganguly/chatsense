@@ -1,41 +1,81 @@
-import { MessagesSquare, RefreshCw } from "lucide-react"
-import { Button } from "@/components/ui/button"
+"use client"
+
+import { useLayoutEffect, useRef } from "react"
 import { formatNumber } from "@/utils/formatting"
 
+/**
+ * Sticky top folio bar for phones and tablets. It carries the source, message
+ * count and the date the file stops, the current section, Back (when there is
+ * somewhere to go back to), the section switcher and Clear. No bottom bar: at
+ * 200% text a bottom bar would starve the reading area.
+ */
 export function AppHeader({
-  messageCount,
   sourceName,
-  onImport,
+  messageCount,
+  stopDate,
+  title,
+  backLabel,
+  onBack,
+  onOpenSections,
+  onClear,
 }: {
-  messageCount: number
   sourceName: string
-  onImport: () => void
+  messageCount: number
+  stopDate: string
+  title: string
+  backLabel: string | null
+  onBack: () => void
+  onOpenSections: () => void
+  onClear: () => void
 }) {
+  const headerRef = useRef<HTMLElement>(null)
+
+  // Publish the sticky header's real height so deep evidence jumps and
+  // keyboard focus clear the bar cleanly at 390px and at 200% large text.
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    const header = headerRef.current
+    if (!header) return
+
+    const syncOffset = () => {
+      const height = Math.ceil(header.getBoundingClientRect().height)
+      root.style.setProperty("--report-sticky-offset", height > 0 ? `${height + 8}px` : "0px")
+    }
+
+    syncOffset()
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(syncOffset) : null
+    observer?.observe(header)
+    window.addEventListener("resize", syncOffset)
+
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener("resize", syncOffset)
+      root.style.setProperty("--report-sticky-offset", "0px")
+    }
+  }, [backLabel, title])
+
   return (
-    <header className="border-b border-slate-200 bg-white px-5 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-emerald-700 text-white">
-              <MessagesSquare className="h-4 w-4" />
-            </div>
-            <h1 className="text-lg font-bold">ChatSense</h1>
-          </div>
-          <p className="mt-2 truncate text-xs text-slate-500">
-            {formatNumber(messageCount)} messages from {sourceName}
+    <header ref={headerRef} className="topbar">
+      <div className="topbar-left">
+        {backLabel ? (
+          <button type="button" className="btn-pill-ink topbar-btn" onClick={onBack}>
+            ← {backLabel}
+          </button>
+        ) : null}
+        <div className="topbar-meta">
+          <p className="kicker-loc" title={sourceName}>
+            <bdi>{sourceName}</bdi> · <span className="tnum">{formatNumber(messageCount)} msgs</span> · stops {stopDate}
           </p>
+          <p className="top-title">{title}</p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          onClick={onImport}
-          aria-label="Analyze another export"
-          title="Analyze another export"
-          className="shrink-0 rounded-md"
-        >
-          <RefreshCw className="h-4 w-4" />
-        </Button>
+      </div>
+      <div className="topbar-actions">
+        <button type="button" id="btn-open-sections-top" className="btn-pill topbar-btn" aria-haspopup="dialog" onClick={onOpenSections}>
+          All sections
+        </button>
+        <button type="button" className="btn-pill topbar-btn" aria-label="Clear chat and return to import" onClick={onClear}>
+          Clear
+        </button>
       </div>
     </header>
   )

@@ -1,9 +1,6 @@
 # ChatSense Android smoke flow (Maestro).
 #
-# Stage 7: the flow is self-contained. If the app opens on the onboarding /
-# import screen, it taps "Try demo export", which loads the committed
-# synthetic fixture through the normal import pipeline. No file pushing, no
-# Android system file picker, and never a personal export.
+# Starts with the app's synthetic export and walks the Quiet Chamber report.
 #
 # Run: maestro test maestro/chatsense-smoke.yaml
 appId: com.thegreatparthicle.chatsense
@@ -20,17 +17,17 @@ appId: com.thegreatparthicle.chatsense
     commands:
       - tapOn: "(?i)try demo export"
 - extendedWaitUntil:
-    visible: "(?i)what to notice"
+    visible: "(?i)file stops .+"
     timeout: 30000
-# Walk every tab through the bottom navigation and check the takeaway leads.
-- tapOn: "Overview"
-- assertVisible: "(?i)what to notice"
-- tapOn: "Changes"
-- assertVisible: "(?i)did the pattern move\\?"
-- tapOn: "People"
-- assertVisible: "(?i)who kept contact alive\\?"
-- tapOn: "Rhythm"
-- assertVisible: "(?i)what silence looked like"
-# Bottom nav still works after the walk.
-- tapOn: "Overview"
-- assertVisible: "(?i)what to notice"
+- tapOn: "(?i)^file stops .+"
+- assertVisible: "(?i)daily activity"
+- pressKey: Back
+- assertVisible: "(?i)file stops .+"
+- tapOn: "^Changes$"
+- assertVisible: "Changes over time"
+- tapOn: "^People$"
+- assertVisible: "People & contact balance"
+- tapOn: "^Rhythm$"
+- assertVisible: "Rhythm & pauses"
+- tapOn: "Clear chat and return to import"
+- assertVisible: "(?i)try demo export"
