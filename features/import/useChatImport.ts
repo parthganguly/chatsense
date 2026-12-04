@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { completeChatAnalysis, type DescriptiveChatAnalysis, type RelationshipRead } from "@chatsense/core"
 import type { ReportClock } from "@/features/overview/readModel"
-import { describeReport, getImportErrorMessage, type ReportAnalysis } from "./analyzeImport"
+import { describeImport, getImportErrorMessage, type ImportedDescription } from "./analyzeImport"
 import { analyzeInWorker } from "./analyzeInWorker"
 import { evaluateResearchInWorker, type ResearchState } from "./evaluateResearchInWorker"
 import { DEMO_EXPORT_NAME, DEMO_EXPORT_TEXT } from "./demoExport"
@@ -13,7 +13,7 @@ export { analyzeImportedText, getImportErrorMessage, IMPORT_FALLBACK_MESSAGE } f
 
 // The report is everything the app keeps after an import. Raw messages are
 // parsed, analyzed, and dropped; only the count is retained.
-type ImportedReport = ReportAnalysis & {
+type ImportedReport = ImportedDescription & {
   sourceName: string
   clock: ReportClock
   research: ResearchState
@@ -78,7 +78,7 @@ export function useChatImport(onImported?: () => void): ChatImportState & ChatIm
     const description = report.analysis
     setReport((current) => current?.analysis === description ? { ...current, research: { status: "running" } } : current)
     try {
-      const result = await evaluateResearchInWorker(description.relationshipDynamics, controller.signal)
+      const result = await evaluateResearchInWorker(description.relationshipDynamics, controller.signal, report.researchContext)
       if (controller.signal.aborted) return
       const analysis = completeChatAnalysis(description, result)
       setReport((current) => current?.analysis === description ? { ...current, analysis, research: { status: "ready", result } } : current)
@@ -140,7 +140,7 @@ export function useChatImport(onImported?: () => void): ChatImportState & ChatIm
     try {
       const referenceNowMs = Date.now()
       setReport({
-        ...describeReport(DEMO_EXPORT_TEXT, referenceNowMs),
+        ...describeImport(DEMO_EXPORT_TEXT, referenceNowMs),
         sourceName: DEMO_EXPORT_NAME,
         research: { status: "idle" },
         clock: { referenceNowMs, kind: "demo" },

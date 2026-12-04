@@ -356,15 +356,30 @@ export function evaluateForecastingFromDynamics(
 type ForecastTurn = Pick<ConversationTurn, "id" | "sender" | "start" | "end" | "startsThread" | "messageCount" | "wordCount">
 type ForecastWindow = Pick<AdaptiveWindow, "index" | "start" | "end" | "activeDays" | "messageCount">
 
+export interface ForecastingContext {
+  /** Local weekday/weekend and six-hour time bucket at each original turn end. */
+  turnPeriods: Uint8Array
+  collationLocale: string
+}
+
+export function captureForecastingContext(dynamics: RelationshipDynamics): ForecastingContext {
+  return {
+    turnPeriods: Uint8Array.from(dynamics.turns, (turn) => localPeriod(turn.end)),
+    collationLocale: new Intl.Collator().resolvedOptions().locale,
+  }
+}
+
 export interface ForecastingInput {
+  context?: ForecastingContext
   participants: string[]
   turns: ForecastTurn[]
   completedWindows: ForecastWindow[]
 }
 
 /** Only these existing report fields cross the research worker boundary. */
-export function forecastingInputFromDynamics(dynamics: RelationshipDynamics): ForecastingInput {
+export function forecastingInputFromDynamics(dynamics: RelationshipDynamics, context?: ForecastingContext): ForecastingInput {
   return {
+    context,
     participants: dynamics.participantSummaries.map(({ sender }) => sender),
     turns: dynamics.turns.map(({ id, sender, start, end, startsThread, messageCount, wordCount }) => ({
       id, sender, start, end, startsThread, messageCount, wordCount,
@@ -383,18 +398,19 @@ export function evaluateForecastingInput(input: ForecastingInput, options: Forec
 
 /** The local fallback can yield control between the same deterministic evaluations. */
 export function* evaluateForecastingSteps(
-  { participants, turns, completedWindows }: ForecastingInput,
+  { participants, turns, completedWindows, context }: ForecastingInput,
   options: ForecastingEvaluationOptions = {},
 ): Generator<void, ForecastingResearchReport> {
+  const calendar = forecastCalendar(turns, context)
   const opportunities = buildReplyOpportunities(turns, participants)
   const validationEvidence = buildExternalValidationEvidence(options, opportunities.length)
   const replyWithinHorizon: Record<string, BinaryForecastResult> = {}
   for (const horizon of REPLY_HORIZONS_MINUTES) {
     yield
-    replyWithinHorizon[String(horizon)] = evaluateReplyWithinHorizon(opportunities, horizon, validationEvidence)
+    replyWithinHorizon[String(horizon)] = evaluateReplyWithinHorizon(opportunities, horizon, validationEvidence, calendar)
   }
   yield
-  const conditionalReplyDelayBucket = evaluateConditionalReplyDelayBucket(opportunities)
+  const conditionalReplyDelayBucket = evaluateConditionalReplyDelayBucket(opportunities, calendar)
   yield
   const nextWindowActivity = evaluateNextWindowActivity(completedWindows)
   const reasons = [
@@ -531,6 +547,7 @@ export function evaluateReplyWithinHorizon(
   opportunities: ReplyOpportunity[],
   horizonMinutes: number,
   validationEvidence: ExternalValidationEvidence = buildExternalValidationEvidence({}, opportunities.length),
+  calendar = currentCalendar,
 ): BinaryForecastResult {
   const prior = new ReplyHistory<boolean>()
   const byThreadStart = [new OutcomeCounts<boolean>(), new OutcomeCounts<boolean>()]
@@ -553,7 +570,7 @@ export function evaluateReplyWithinHorizon(
     }
     if (!outcome.eligible || outcome.outcome === null) continue
     eligibleCount += 1
-    const context = replyContext(opportunity)
+    const context = replyContext(opportunity, calendar)
     const scope = prior.forContext(context)
     const threadCounts = byThreadStart[Number(context.startsThread)]
 
@@ -591,7 +608,7 @@ export function evaluateReplyWithinHorizon(
   const candidateRelativeBrierImprovementPct = candidateBrierImprovements(metrics)
   metrics.candidate.relativeBrierImprovementPct = candidateImprovementOverBestBaselinePct
   const bootstrap = bootstrapBrierImprovement(predictionRecords, bestBaselineKey)
-  const subgroupChecks = subgroupBrierChecks(predictionRecords, bestBaselineKey)
+  const subgroupChecks = subgroupBrierChecks(predictionRecords, bestBaselineKey, calendar)
 
   return {
     horizonMinutes,
@@ -624,7 +641,7 @@ export function evaluateReplyWithinHorizon(
   }
 }
 
-export function evaluateConditionalReplyDelayBucket(opportunities: ReplyOpportunity[]): DelayBucketTaskResult {
+export function evaluateConditionalReplyDelayBucket(opportunities: ReplyOpportunity[], calendar = currentCalendar): DelayBucketTaskResult {
   const observed = opportunities.filter((opportunity) => opportunity.delayMinutes !== null)
   const prior = new ReplyHistory<DelayBucketLabel>()
   const predictions: Record<DelayEstimatorKey, DelayPrediction[]> = {
@@ -638,7 +655,7 @@ export function evaluateConditionalReplyDelayBucket(opportunities: ReplyOpportun
 
   for (const opportunity of observed) {
     const bucket = bucketForDelay(opportunity.delayMinutes!)
-    const context = replyContext(opportunity)
+    const context = replyContext(opportunity, calendar)
     const scope = prior.forContext(context)
     if (prior.all.total >= FORECASTING_WARM_UP_REPLY_OPPORTUNITIES) {
       const distributions = delayDistributions(prior, scope)
@@ -1197,6 +1214,7 @@ function bootstrapBrierImprovement(
 function subgroupBrierChecks(
   records: BinaryPredictionRecord[],
   baselineKey: BinaryBaselineKey | null,
+  calendar: ForecastCalendar,
 ): SubgroupCheckResult[] {
   if (!baselineKey) {
     return [
@@ -1214,11 +1232,12 @@ function subgroupBrierChecks(
   const groups = new Map<string, BinaryPredictionRecord[]>()
   records.forEach((record, index) => {
     const date = new Date(record.predictionTime)
+    const period = calendar.periodAt(record.predictionTime)
     const names = [
       `responder:${record.participantContext}`,
       `period:${index < records.length / 2 ? "early" : "late"}`,
-      `day:${dayKind(record.predictionTime)}`,
-      `time:${timeBucket(record.predictionTime)}`,
+      `day:${dayKind(period)}`,
+      `time:${timeBucket(period)}`,
     ]
     if (Number.isNaN(date.getTime())) names.push("time:unknown")
     for (const name of names) {
@@ -1226,7 +1245,7 @@ function subgroupBrierChecks(
     }
   })
   return [...groups.entries()]
-    .sort(([left], [right]) => left.localeCompare(right))
+    .sort(([left], [right]) => calendar.compare(left, right))
     .map(([subgroup, groupRecords]) => subgroupBrierCheck(subgroup, groupRecords, baselineKey))
 }
 
@@ -1351,11 +1370,12 @@ function maxProbabilityLabel(distribution: Record<string, number>): DelayBucketL
 }
 
 // Group each opportunity by the participant and local time used for prediction.
-function replyContext(opportunity: ReplyOpportunity): ReplyContext {
+function replyContext(opportunity: ReplyOpportunity, calendar: ForecastCalendar): ReplyContext {
+  const period = calendar.periodAt(opportunity.predictionTime)
   return {
     participant: opportunity.expectedResponder ?? opportunity.observedResponder ?? opportunity.sourceSender,
-    day: dayKind(opportunity.predictionTime),
-    time: timeBucket(opportunity.predictionTime),
+    day: dayKind(period),
+    time: timeBucket(period),
     startsThread: opportunity.startsThread,
   }
 }
@@ -1369,17 +1389,50 @@ function participantMinimumEvaluationCount(predictions: BinaryPrediction[]): num
   return Math.min(...counts.values())
 }
 
-function timeBucket(value: string): string {
-  const hour = new Date(value).getHours()
-  if (hour < 6) return "night"
-  if (hour < 12) return "morning"
-  if (hour < 18) return "afternoon"
-  return "evening"
+// The four six-hour buckets are repeated for weekend days. Invalid instants
+// preserve the previous public-API behavior (weekday/evening).
+function localPeriod(value: string): number {
+  const date = new Date(value)
+  const hour = date.getHours()
+  const day = date.getDay()
+  const bucket = hour < 6 ? 0 : hour < 12 ? 1 : hour < 18 ? 2 : 3
+  return (day === 0 || day === 6 ? 4 : 0) + bucket
 }
 
-function dayKind(value: string): "weekday" | "weekend" {
-  const day = new Date(value).getDay()
-  return day === 0 || day === 6 ? "weekend" : "weekday"
+const timeBuckets = ["night", "morning", "afternoon", "evening"] as const
+
+function timeBucket(period: number): string {
+  return timeBuckets[period % 4]
+}
+
+function dayKind(period: number): "weekday" | "weekend" {
+  return period >= 4 ? "weekend" : "weekday"
+}
+
+interface ForecastCalendar {
+  periodAt(value: string): number
+  compare(left: string, right: string): number
+}
+
+const currentCalendar: ForecastCalendar = {
+  periodAt: localPeriod,
+  compare: (left, right) => left.localeCompare(right),
+}
+
+function forecastCalendar(turns: ForecastTurn[], context?: ForecastingContext): ForecastCalendar {
+  if (!context) return currentCalendar
+  if (turns.length !== context.turnPeriods.length) throw new Error("Turn context does not match this report.")
+  // Every forecast feature and subgroup prediction time is a source turn end.
+  const periods = new Map<string, number>()
+  turns.forEach((turn, index) => periods.set(turn.end, context.turnPeriods[index]))
+  return {
+    periodAt(value) {
+      const period = periods.get(value)
+      if (period === undefined) throw new Error("Missing turn context for this report.")
+      return period
+    },
+    compare: new Intl.Collator(context.collationLocale).compare,
+  }
 }
 
 function exponentiallyWeightedMean(values: number[]): number {

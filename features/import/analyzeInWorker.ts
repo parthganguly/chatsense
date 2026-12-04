@@ -1,5 +1,5 @@
 import { Capacitor } from "@capacitor/core"
-import { describeReport, IMPORT_FALLBACK_MESSAGE, type AnalysisRequest, type AnalysisResult, type ReportAnalysis } from "./analyzeImport"
+import { describeImport, IMPORT_FALLBACK_MESSAGE, type AnalysisRequest, type AnalysisResult, type ImportedDescription } from "./analyzeImport"
 import { ImportError } from "./readWhatsAppExport"
 
 export function usesLegacyAndroidWebView(): boolean {
@@ -8,7 +8,7 @@ export function usesLegacyAndroidWebView(): boolean {
   return chromiumVersion !== null && Number(chromiumVersion[1]) <= 83
 }
 
-export function analyzeInWorker(request: AnalysisRequest, signal: AbortSignal): Promise<ReportAnalysis> {
+export function analyzeInWorker(request: AnalysisRequest, signal: AbortSignal): Promise<ImportedDescription> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
       reject(signal.reason)
@@ -23,7 +23,7 @@ export function analyzeInWorker(request: AnalysisRequest, signal: AbortSignal): 
         return
       }
       try {
-        resolve(describeReport(request.text, request.referenceNowMs))
+        resolve(describeImport(request.text, request.referenceNowMs))
       } catch (error) {
         reject(error)
       }

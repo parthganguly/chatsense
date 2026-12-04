@@ -2,6 +2,7 @@ import {
   evaluateForecastingSteps,
   forecastingInputFromDynamics,
   type ForecastingResearchReport,
+  type ForecastingContext,
   type RelationshipDynamics,
 } from "@chatsense/core"
 import { usesLegacyAndroidWebView } from "./analyzeInWorker"
@@ -11,7 +12,7 @@ export type ResearchState =
   | { status: "ready"; result: ForecastingResearchReport }
 
 /** The report already contains all inputs. No text, File or import worker survives for this purpose. */
-export function evaluateResearchInWorker(dynamics: RelationshipDynamics, signal: AbortSignal): Promise<ForecastingResearchReport> {
+export function evaluateResearchInWorker(dynamics: RelationshipDynamics, signal: AbortSignal, context: ForecastingContext): Promise<ForecastingResearchReport> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
       reject(signal.reason)
@@ -40,7 +41,7 @@ export function evaluateResearchInWorker(dynamics: RelationshipDynamics, signal:
     const frame = requestAnimationFrame(() => {
       timer = setTimeout(() => {
         try {
-          const input = forecastingInputFromDynamics(dynamics)
+          const input = forecastingInputFromDynamics(dynamics, context)
           if (!usesLegacyAndroidWebView()) {
             try {
               worker = new Worker(new URL("./evaluateResearch.worker.ts", import.meta.url))
