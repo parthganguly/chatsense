@@ -69,6 +69,7 @@ const tests: Array<[string, () => void]> = [
   ["future messages do not change prior prediction features", testFutureMutationDoesNotChangeEarlierPrediction],
   ["research report remains conservative", testResearchReportIsConservative],
   ["deferred research preserves local time buckets and collation ties", testDeferredContext],
+  ["research can run in a worker without Array.prototype.at", testLegacyResearchWorker],
 ]
 
 function run() {
@@ -310,6 +311,23 @@ function testFutureMutationDoesNotChangeEarlierPrediction() {
   const firstPrediction = evaluateReplyWithinHorizon(base, 60, syntheticEvidence(base.length)).predictionRecords[0]
   const firstAfterFutureChange = evaluateReplyWithinHorizon(changedFuture, 60, syntheticEvidence(base.length)).predictionRecords[0]
   assert.deepEqual(firstAfterFutureChange.probabilities, firstPrediction.probabilities)
+}
+
+function testLegacyResearchWorker() {
+  const text = fs.readFileSync(path.join(root, "fixtures", "whatsapp", "stage4_increasing_initiation.txt"), "utf8")
+  const dynamics = analyzeRelationshipDynamics(parseWhatsAppChat(text))
+  const input = forecastingInputFromDynamics(dynamics, captureForecastingContext(dynamics))
+  const expected = evaluateForecastingInput(input)
+  assert.ok(expected.tasks.nextWindowActivity.evaluatedCount > 0)
+  const original = Object.getOwnPropertyDescriptor(Array.prototype, "at")!
+  let actual
+  try {
+    Object.defineProperty(Array.prototype, "at", { ...original, value: undefined })
+    actual = evaluateForecastingInput(input)
+  } finally {
+    Object.defineProperty(Array.prototype, "at", original)
+  }
+  assert.deepEqual(actual, expected)
 }
 
 function testDeferredContext() {

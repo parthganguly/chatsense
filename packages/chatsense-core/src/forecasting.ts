@@ -459,7 +459,7 @@ export function* evaluateForecastingSteps(
 export function buildReplyOpportunities(turns: ForecastTurn[], participants: string[]): ReplyOpportunity[] {
   if (turns.length === 0) return []
   const groupApproximation = participants.length > 2
-  const exportEnd = turns.at(-1)!.end
+  const exportEnd = turns[turns.length - 1].end
   const opportunities: ReplyOpportunity[] = []
 
   for (let index = 0; index < turns.length; index += 1) {
@@ -748,11 +748,11 @@ export function evaluateNextWindowActivity(windows: ForecastWindow[]): ActivityT
   for (let index = FORECASTING_WARM_UP_WINDOWS; index < values.length; index += 1) {
     const prior = values.slice(0, index).map((item) => item.value)
     const actual = values[index].value
-    const previous = prior.at(-1)!
+    const previous = prior[prior.length - 1]
     const historicalMean = average(prior)
     const rollingMean = average(prior.slice(-FORECASTING_WARM_UP_WINDOWS))
     const ewma = exponentiallyWeightedMean(prior)
-    const trend = prior.length >= 2 ? prior.at(-1)! - prior.at(-2)! : 0
+    const trend = prior.length >= 2 ? previous - prior[prior.length - 2] : 0
     const candidate = Math.max(0, rollingMean + trend * 0.5)
     predictions.previous.push({ actual, predicted: previous })
     predictions.historical_mean.push({ actual, predicted: historicalMean })

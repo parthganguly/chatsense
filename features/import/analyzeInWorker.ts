@@ -2,7 +2,7 @@ import { Capacitor } from "@capacitor/core"
 import { describeImport, IMPORT_FALLBACK_MESSAGE, type AnalysisRequest, type AnalysisResult, type ImportedDescription } from "./analyzeImport"
 import { ImportError } from "./readWhatsAppExport"
 
-export function usesLegacyAndroidWebView(): boolean {
+function usesLegacyAndroidWebView(): boolean {
   if (Capacitor.getPlatform() !== "android") return false
   const chromiumVersion = navigator.userAgent.match(/\bChrome\/(\d+)/)
   return chromiumVersion !== null && Number(chromiumVersion[1]) <= 83

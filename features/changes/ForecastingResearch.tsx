@@ -1,3 +1,4 @@
+import { useCallback, useLayoutEffect, useRef } from "react"
 import type { ForecastingPromotionDecision, ForecastingResearchReport } from "@chatsense/core"
 import type { ResearchState } from "@/features/import/evaluateResearchInWorker"
 import { Badge, FolioCard, StatGrid, StatTile } from "@/components/analytics/folio"
@@ -39,26 +40,44 @@ export function ForecastingResearch({ research, onRequest, onCancel, importing }
   importing: boolean
 }) {
   const report = research.status === "ready" ? research.result : null
+  const heading = useRef<HTMLHeadingElement>(null)
+  const action = useRef<HTMLButtonElement | null>(null)
+  const removedFocusedAction = useRef(false)
+  const rememberAction = useCallback((node: HTMLButtonElement | null) => {
+    // React detaches the ref before removing the button. Only restore the
+    // reader's position if this particular action still held keyboard focus.
+    if (!node) removedFocusedAction.current = action.current === document.activeElement
+    action.current = node
+  }, [])
+  useLayoutEffect(() => {
+    if (report && removedFocusedAction.current && document.activeElement === document.body) {
+      heading.current?.focus({ preventScroll: true })
+    }
+    removedFocusedAction.current = false
+  }, [report])
+
+  const statusText = {
+    idle: "There is no completed backtest for this export.",
+    running: "Running the local backtest…",
+    unavailable: "The local backtest could not finish. Research results are unavailable.",
+    ready: "Local backtest complete.",
+  }[research.status]
   return (
     <section aria-labelledby={FORECASTING_ID} className="forecast-section">
       <div className="forecast-head">
-        <h2 id={FORECASTING_ID} className="section-h2" tabIndex={-1}>
+        <h2 ref={heading} id={FORECASTING_ID} className="section-h2" tabIndex={-1}>
           Forecasting research gate
         </h2>
         {report && (report.summary.productPromotion ? <Badge kind="ok">Promoted</Badge> : <Badge kind="warn">Not promoted · {formatForecastStatus(report.status)}</Badge>)}
       </div>
+      <p role="status" className={report ? "sr-only" : "folio-sub"}>{statusText}</p>
       {report ? <ResearchDetails report={report} /> : (
         <>
           <p className="section-lead">ChatSense has no validated live prediction. You can run a local backtest of this export’s history.</p>
-          <p role="status" className="folio-sub">
-            {research.status === "running" ? "Running the local backtest…" :
-              research.status === "unavailable" ? "The local backtest could not finish. Research results are unavailable." :
-              "There is no completed backtest for this export."}
-          </p>
           {research.status === "running" ? (
-            <button type="button" className="btn-pill" onClick={onCancel}>Cancel backtest</button>
+            <button ref={rememberAction} type="button" className="btn-pill" onClick={onCancel}>Cancel backtest</button>
           ) : (
-            <button type="button" className="btn-pill" disabled={importing} onClick={onRequest}>
+            <button ref={rememberAction} type="button" className="btn-pill" disabled={importing} onClick={onRequest}>
               {research.status === "unavailable" ? "Retry local backtest" : "Run local backtest"}
             </button>
           )}

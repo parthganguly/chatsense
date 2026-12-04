@@ -5,7 +5,6 @@ import {
   type ForecastingContext,
   type RelationshipDynamics,
 } from "@chatsense/core"
-import { usesLegacyAndroidWebView } from "./analyzeInWorker"
 
 export type ResearchState =
   | { status: "idle" | "running" | "unavailable" }
@@ -42,12 +41,10 @@ export function evaluateResearchInWorker(dynamics: RelationshipDynamics, signal:
       timer = setTimeout(() => {
         try {
           const input = forecastingInputFromDynamics(dynamics, context)
-          if (!usesLegacyAndroidWebView()) {
-            try {
-              worker = new Worker(new URL("./evaluateResearch.worker.ts", import.meta.url))
-            } catch {
-              // A runtime without worker construction can run the same deterministic steps.
-            }
+          try {
+            worker = new Worker(new URL("./evaluateResearch.worker.ts", import.meta.url))
+          } catch {
+            // A runtime without worker construction can run the same deterministic steps.
           }
           if (worker) {
             worker.onerror = (event) => {

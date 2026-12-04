@@ -86,3 +86,19 @@ test("all analytics tabs lead with a takeaway card and do not overflow", async (
   await page.getByRole("tab", { name: "Overview", exact: true }).click()
   await expect(page.getByText("What to notice").first()).toBeVisible()
 })
+
+test("optional backtest preserves focus and announces its actual disposition", async ({ page }) => {
+  await page.goto("/")
+  await page.getByRole("button", { name: "Try demo export" }).click()
+  await page.getByRole("tab", { name: "Changes", exact: true }).click()
+  const gate = page.getByRole("region", { name: "Forecasting research gate" })
+  await expect(gate.getByRole("status")).toHaveText("There is no completed backtest for this export.")
+  await expect(gate.getByText("Reply opportunities", { exact: true })).toHaveCount(0)
+
+  const run = gate.getByRole("button", { name: "Run local backtest" })
+  await run.focus()
+  await run.press("Enter")
+  await expect(gate.getByRole("status")).toHaveText("Local backtest complete.")
+  await expect(gate.getByRole("heading", { name: "Forecasting research gate" })).toBeFocused()
+  await expect(gate.getByText("Not promoted · Not validated", { exact: true })).toBeVisible()
+})
