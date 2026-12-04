@@ -33,6 +33,7 @@ import {
   analyzeRelationshipDynamics,
   type AdaptiveWindow,
   type ConversationTurn,
+  type RelationshipDynamics,
 } from "./relationship-dynamics"
 
 const MINUTE_MS = 60 * 1000
@@ -342,8 +343,14 @@ export function evaluateForecastingResearch(
   const sorted = [...messages]
     .filter((message) => !Number.isNaN(message.timestamp.getTime()))
     .sort((left, right) => left.timestamp.getTime() - right.timestamp.getTime())
-  const dynamics = analyzeRelationshipDynamics(sorted)
-  const participants = uniqueSenders(sorted)
+  return evaluateForecastingFromDynamics(analyzeRelationshipDynamics(sorted), options)
+}
+
+export function evaluateForecastingFromDynamics(
+  dynamics: RelationshipDynamics,
+  options: ForecastingEvaluationOptions = {},
+): ForecastingResearchReport {
+  const participants = dynamics.participantSummaries.map((participant) => participant.sender)
   const opportunities = buildReplyOpportunities(dynamics.turns, participants)
   const completedWindows = dynamics.adaptiveWindows.filter((bucket) => bucket.eligible && !bucket.partial)
   const validationEvidence = buildExternalValidationEvidence(options, opportunities.length)
@@ -1362,18 +1369,6 @@ function quantileSorted(values: number[], quantile: number): number {
   if (lower === upper) return values[lower]
   const weight = position - lower
   return values[lower] * (1 - weight) + values[upper] * weight
-}
-
-function uniqueSenders(messages: ChatMessage[]): string[] {
-  const seen = new Set<string>()
-  const result: string[] = []
-  for (const message of messages) {
-    if (!seen.has(message.sender)) {
-      seen.add(message.sender)
-      result.push(message.sender)
-    }
-  }
-  return result
 }
 
 function diffMinutes(startIso: string, endIso: string): number {

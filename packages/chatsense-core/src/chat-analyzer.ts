@@ -10,7 +10,7 @@ import {
   WITHIN_ONE_HOUR_MAX_MIN,
   WITHIN_SIX_HOURS_MAX_MIN,
 } from "./contract"
-import { evaluateForecastingResearch, type ForecastingResearchReport } from "./forecasting"
+import { evaluateForecastingFromDynamics, evaluateForecastingResearch, type ForecastingResearchReport } from "./forecasting"
 import { buildInsightNarrative, type InsightNarrative } from "./insight-narrative"
 import {
   analyzeRelationshipDynamics,
@@ -131,7 +131,7 @@ export function analyzeChat(inputMessages: ChatMessage[]): ChatAnalysis {
   const participants = analyzeParticipants(messages, senders, replyEvents, threadStarts)
   const replyDynamics = analyzeReplies(replyEvents)
   const relationshipDynamics = analyzeRelationshipDynamics(messages)
-  const forecastingResearch = evaluateForecastingResearch(messages)
+  const forecastingResearch = evaluateForecastingFromDynamics(relationshipDynamics)
   const replyEdges = buildReplyEdges(replyEvents)
   const overview = buildOverview(messages, senders)
   const narrative = buildInsightNarrative({
