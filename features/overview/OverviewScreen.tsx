@@ -1,10 +1,10 @@
-import { formatDuration, type DescriptiveChatAnalysis, type RelationshipRead } from "@chatsense/core"
+import { type DescriptiveChatAnalysis, type RelationshipRead } from "@chatsense/core"
 import { Caveat, Disclosure, FolioCard, FolioRow, StatGrid, StatTile, Badge } from "@/components/analytics/folio"
 import { NarrativeFindingRow } from "@/components/analytics/NarrativeFindingRow"
 import { buildToneMap, matchSentenceTone } from "@/components/analytics/participants"
 import { RelationshipReadCard } from "@/components/analytics/RelationshipReadCard"
 import { TakeawayCard } from "@/components/analytics/TakeawayCard"
-import { CarriedContactFigure, CompletedPauseFigure, OngoingQuietFigure, PeriodShiftFigure } from "@/components/charts/ReadFigures"
+import { CarriedContactFigure, CompletedPauseFigure, CutoffElapsedFigure, PeriodShiftFigure } from "@/components/charts/ReadFigures"
 import { DAILY_INSPECTOR_ID } from "@/components/charts/RhythmFigures"
 import {
   CHANGES_NOT_COMPARED_ID,
@@ -14,24 +14,21 @@ import {
   type ReportTab,
 } from "@/components/navigation/navigationTypes"
 import {
-  isOngoingUnusualSilence,
-  isStaleExportContext,
+  isElapsedTimeRead,
   primaryShift,
-  resolveReferenceClock,
   type ReportClock,
 } from "./readModel"
 import {
   calendarSpanDays,
   formatDate,
   formatDateRange,
-  formatDateTimeWithYear,
   formatMetricValue,
   formatMinutes,
   formatNumber,
   formatPercent,
 } from "@/utils/formatting"
 
-function stateTagFor(read: RelationshipRead, ongoingUnusual: boolean, stale: boolean): string {
+function stateTagFor(read: RelationshipRead, elapsedTimeRead: boolean): string {
   switch (read.state) {
     case "pattern_change":
       return "Observed pattern change"
@@ -42,7 +39,7 @@ function stateTagFor(read: RelationshipRead, ongoingUnusual: boolean, stale: boo
           ? "Mixed contact picture"
           : "Contact-maintenance lean"
     case "unusual_silence":
-      return ongoingUnusual ? (stale ? "Time since export stopped · unusual silence status" : "Ongoing quiet vs history") : "Completed unusual pause"
+      return elapsedTimeRead ? "Export cutoff" : "Completed unusual pause"
     case "insufficient_evidence":
       return "Limited evidence"
   }
@@ -171,30 +168,14 @@ export function OverviewScreen({
   const tones = buildToneMap(participants.map((participant) => participant.sender))
   const spanDays = calendarSpanDays(overview.startedAt, overview.endedAt) ?? 0
   const stopDate = formatDate(overview.endedAt, { includeYear: false })
-  const stopDateYear = formatDate(overview.endedAt)
-  const stopDateTime = formatDateTimeWithYear(overview.endedAt)
   const isGroup = participants.length > 2
-
-  const quiet = read.ongoingQuiet
-  const ongoingUnusual = isOngoingUnusualSilence(read)
-  const stale = isStaleExportContext(quiet, clock)
-  const reference = resolveReferenceClock(clock)
-
-  // When the read leans on elapsed time since the last exported message, the
-  // wording names that cutoff and the measurement clock. The core's numbers
-  // are untouched; its limitation and staleness lines render verbatim below.
-  const headline =
-    ongoingUnusual ? `Time since last exported message (${stopDateYear}) exceeds earlier pauses in this file.` : read.headline
-  const summary =
-    ongoingUnusual && quiet
-      ? `Export stops ${stopDateYear}. Measured from the file's last message to ${reference.label}, ${formatDuration(quiet.minutesSoFar)} has elapsed — longer than ${formatNumber(quiet.longerThanCount)} of the ${formatNumber(quiet.comparableCount)} earlier day-plus quiet stretches recorded in this file. Messages after the cutoff are outside this export.`
-      : read.summary
+  const elapsedTimeRead = isElapsedTimeRead(read)
 
   let figure = null
   if (read.state === "pattern_change") figure = <PeriodShiftFigure analysis={analysis} tones={tones} />
   else if (read.state === "carried_contact") figure = <CarriedContactFigure analysis={analysis} tones={tones} />
   else if (read.state === "unusual_silence") {
-    figure = ongoingUnusual ? <OngoingQuietFigure analysis={analysis} read={read} clock={clock} /> : <CompletedPauseFigure analysis={analysis} read={read} />
+    figure = elapsedTimeRead ? <CutoffElapsedFigure analysis={analysis} read={read} clock={clock} /> : <CompletedPauseFigure analysis={analysis} read={read} />
   } else {
     figure = (
       <FolioCard pad recessed>
@@ -209,13 +190,7 @@ export function OverviewScreen({
     )
   }
 
-  const evidence = read.evidence.map((line) => {
-    const scoped =
-      ongoingUnusual && quiet && /^No messages appear after /.test(line)
-        ? `The last exported message was ${stopDateTime}. ${formatDuration(quiet.minutesSoFar)} elapsed by ${reference.label}. This file contains no observations after its cutoff.`
-        : line
-    return { text: scoped, tone: matchSentenceTone(scoped, tones) }
-  })
+  const evidence = read.evidence.map((text) => ({ text, tone: matchSentenceTone(text, tones) }))
 
   return (
     <>
@@ -246,21 +221,9 @@ export function OverviewScreen({
         </Caveat>
       ) : null}
 
-      {stale && quiet ? (
-        <Caveat warn>
-          <p>
-            <strong>{clock.kind === "demo" ? "Committed demo export" : "Older export"} — file stops {stopDateYear}:</strong> Any elapsed figure (
-            {formatDuration(quiet.minutesSoFar)}) counts time from the last exported message ({stopDateTime}) to {reference.label}. It does not mean silence
-            continued after the export stopped.
-          </p>
-        </Caveat>
-      ) : null}
-
       <RelationshipReadCard
         read={read}
-        stateTag={stateTagFor(read, ongoingUnusual, stale)}
-        headline={headline}
-        summary={summary}
+        stateTag={stateTagFor(read, elapsedTimeRead)}
         figure={figure}
         evidence={evidence}
         questions={<PairedQuestions read={read} analysis={analysis} onJump={onJump} />}

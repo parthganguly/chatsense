@@ -932,7 +932,7 @@ function overviewTakeaway(
       oneLineRead: comparisonAvailable ? "Mostly balanced and steady." : "Mostly balanced.",
       whatThisMeans: comparisonAvailable
         ? "Nothing here points to one person carrying the contact. Volume, turns, and the available upkeep measures stayed close to even, and no compared measure moved past its change threshold."
-        : "Nothing here points to one person carrying the contact. The export is too short to compare periods, so steadiness over time is not claimed.",
+        : "Nothing here points to one person carrying the contact. This export does not support a reliable comparison between periods.",
       whyItLooksThatWay: maintenanceBullets(input, assessment),
       confidence: maintenanceConfidence(assessment),
       tone: "balanced",
@@ -992,9 +992,9 @@ function changesTakeaway(
 
   const reason = dynamics.recentPrior.unavailableReason ?? dynamics.earlyLate.unavailableReason
   return takeaway(title, {
-    oneLineRead: "There is not enough history to read a direction.",
+    oneLineRead: "There is not enough evidence to compare periods.",
     whatThisMeans:
-      "There is not enough evidence here to read a real change. That can mean the pattern held steady, or that the export is too short to compare properly.",
+      "The export may span too little time, or its windows may have too few messages or active days.",
     whyItLooksThatWay: [reason ?? "No eligible comparison windows were found."],
     confidence: "limited",
     tone: "limited",

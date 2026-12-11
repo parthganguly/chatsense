@@ -10,13 +10,27 @@ const DIR = path.join(process.cwd(), "tests", "viewport", "fixtures", "stage8a-v
 const CARD = 'section[aria-label="Relationship read"]'
 const EVIDENCE_BUTTON = "#btn-read-details"
 const CARDS: Array<{ id: string; frozenNowMs: number }> = JSON.parse(readFileSync(path.join(DIR, "cards.json"), "utf8"))
-const readOf = (id: string): RelationshipRead =>
-  JSON.parse(readFileSync(path.join(DIR, `${id}.relationship-read.json`), "utf8"))
+function readOf(id: string): RelationshipRead {
+  const archived: RelationshipRead = JSON.parse(readFileSync(path.join(DIR, `${id}.relationship-read.json`), "utf8"))
+  if (id !== "s8a-v1-c4-unusual-silence") return archived
+  // The original Stage 8A capture remains archived. Only the cutoff claims
+  // change under #59. The historical observations and their counts stay fixed.
+  return {
+    ...archived,
+    headline: "The export ends on Mar 29, 2026.",
+    summary: "15 days elapsed after the last exported message. This export includes no later messages.",
+    evidence: [
+      "Elapsed time is longer than 10 of the 10 completed day-plus pauses in this export.",
+      ...archived.evidence.slice(1),
+    ],
+    historicalNote: "After earlier day-plus pauses, this chat picked back up all 10 times inside this export — 7 of those restarts began with a message from Ravi. These counts describe restarts recorded in this export.",
+    limitation: "This export cannot establish whether silence continued after its last message or show contact outside this chat.",
+  }
+}
 
-// Body text that carries the read's claim or its limits.
 const bodyPieces = (read: RelationshipRead) => [
-  ...(read.state === "unusual_silence" ? [] : [read.summary]),
-  ...read.evidence.filter((line) => read.state !== "unusual_silence" || !line.startsWith("No messages appear after ")),
+  read.summary,
+  ...read.evidence,
   ...(read.historicalNote ? [read.historicalNote] : []),
   ...(read.stalenessNote ? [read.stalenessNote] : []),
   read.limitation,
@@ -48,14 +62,7 @@ async function expectScientificCopy(section: Locator, read: RelationshipRead) {
       : section.getByText(piece, { exact: true }).first()
     await expect(evidence).toBeVisible()
   }
-  const heading = section.getByRole("heading", { level: 1 })
-  if (read.state === "unusual_silence") {
-    await expect(heading).toHaveText(/^Time since last exported message .+ exceeds earlier pauses in this file\.$/)
-    await expect(section.locator(".read-summary")).toContainText("Messages after the cutoff are outside this export.")
-    await expect(section.getByText(/This file contains no observations after its cutoff\./)).toBeVisible()
-  } else {
-    await expect(heading).toHaveText(read.headline)
-  }
+  await expect(section.getByRole("heading", { level: 1 })).toHaveText(read.headline)
   await expect(section.getByText(read.confidenceLabel, { exact: true })).toBeVisible()
   await expect(section.locator(EVIDENCE_BUTTON)).toHaveText(/^Inspect /)
 }

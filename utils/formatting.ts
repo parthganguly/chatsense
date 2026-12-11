@@ -1,4 +1,4 @@
-import type { ChangeDirection, ChatAnalysis, ForecastingPromotionDecision, MetricKey } from "@chatsense/core"
+import type { ChangeDirection, ChatAnalysis, ForecastingPromotionDecision, MetricKey, ParticipantDynamicsSummary } from "@chatsense/core"
 
 // Presentation formatting only. Dates are the device's local calendar: the
 // core keys days by local date, and an ISO instant is shown as the local date
@@ -124,6 +124,20 @@ export function formatPercent(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "—"
   return `${Number.isInteger(value) ? value : value.toFixed(1).replace(/\.0$/, "")}%`
 }
+
+export function formatFollowUpFrequency(
+  summary: Pick<ParticipantDynamicsSummary, "followUpCount" | "followUpRate" | "followUpRelevantTurnCount"> | undefined,
+): string {
+  if (!summary) return "Follow-up data unavailable"
+  const { followUpCount, followUpRate, followUpRelevantTurnCount } = summary
+  const events = `${formatNumber(followUpCount)} follow-up ${followUpCount === 1 ? "event" : "events"}`
+  const rate =
+    followUpRate === null || followUpRelevantTurnCount <= 0
+      ? "Turn rate unavailable"
+      : `${formatPercent(followUpRate)} of ${formatNumber(followUpRelevantTurnCount)} eligible ${followUpRelevantTurnCount === 1 ? "turn" : "turns"}`
+  return `${events} · ${rate}`
+}
+
 
 export function formatDecimal(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "—"
