@@ -58,10 +58,10 @@ Stage 8A adds `buildRelationshipRead(analysis, { nowMs })`: one answer-shaped he
 read with four states (unusual silence → pattern change → carried contact →
 honest insufficiency, selected by qualification plus that priority order). It is
 a pure mapping layer: the only derived quantities are completed day-plus quiet
-stretches read off existing conversation turns and a right-censored "quiet so
-far" computed from the export's last message to a caller-supplied clock. The
-ongoing quiet never enters its own reference distribution and is never
-described as completed. `ChatAnalysis` itself stays clock-free and
+stretches read off existing conversation turns and elapsed time from the last
+exported message to a caller-supplied clock. The elapsed time can be compared
+with completed pauses without entering their reference distribution. The
+export cannot establish whether silence continued after the last message. `ChatAnalysis` itself stays clock-free and
 deterministic; the import hook supplies `Date.now()` once at import time. See
 `docs/stage-8a-relationship-read-report.md`.
 

@@ -12,6 +12,15 @@ const EVIDENCE_BUTTON = "#btn-read-details"
 const CARDS: Array<{ id: string; frozenNowMs: number }> = JSON.parse(readFileSync(path.join(DIR, "cards.json"), "utf8"))
 function readOf(id: string): RelationshipRead {
   const archived: RelationshipRead = JSON.parse(readFileSync(path.join(DIR, `${id}.relationship-read.json`), "utf8"))
+  if (id === "s8a-v1-c5-insufficient") {
+    return {
+      ...archived,
+      evidence: [
+        ...archived.evidence.slice(0, 2),
+        "0 completed day-plus quiet stretches. Comparing elapsed time with completed pauses needs at least 5 such pauses.",
+      ],
+    }
+  }
   if (id !== "s8a-v1-c4-unusual-silence") return archived
   // The original Stage 8A capture remains archived. Only the cutoff claims
   // change under #59. The historical observations and their counts stay fixed.

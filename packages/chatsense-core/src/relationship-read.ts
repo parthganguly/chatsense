@@ -701,7 +701,7 @@ function insufficiencyState(
   }
   if (stretches.length < READ_MIN_COMPARABLE_PAUSES_TO_RANK) {
     missing.push(
-      `${stretches.length} completed day-plus quiet ${stretches.length === 1 ? "stretch" : "stretches"} — ranking a quiet needs at least ${READ_MIN_COMPARABLE_PAUSES_TO_RANK}.`,
+      `${stretches.length} completed day-plus quiet ${stretches.length === 1 ? "stretch" : "stretches"}. Comparing elapsed time with completed pauses needs at least ${READ_MIN_COMPARABLE_PAUSES_TO_RANK} such pauses.`,
     )
   }
   const maxReplies = Math.max(0, ...dynamics.participantSummaries.map((participant) => participant.replySampleCount))
