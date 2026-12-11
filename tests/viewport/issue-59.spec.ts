@@ -25,7 +25,7 @@ for (const [label, offset] of [
   ["a minute after the old threshold", 14 * day + 60_000],
   ["older", 22 * day],
 ] as const) {
-  test(`cutoff evidence stays bounded for a ${label} export`, async ({ page }) => {
+  test(`cutoff evidence stays bounded at export age: ${label}`, async ({ page }) => {
     const panel = await importExport(page, lastMessage + offset)
     await expect(panel.getByRole("heading", { name: "The export ends on Nov 29, 2026." })).toBeVisible()
     await expect(panel.getByText("This export includes no later messages.", { exact: false })).toBeVisible()
@@ -50,8 +50,9 @@ test("a sparse five-week export withholds comparison and separates follow-up uni
   await expect(panel).toContainText("This export does not support a reliable comparison between periods.")
   await page.getByRole("tab", { name: "Changes" }).click()
   await expect(panel).toContainText("Requires 4 eligible windows; found 0.")
+  await expect(panel.getByText("Below floor", { exact: true })).toHaveCount(5)
   for (const messages of [12, 14, 15]) {
-    await expect(panel.getByText(`${messages} msgs · 5 active days`, { exact: true }))
+    await expect(panel.getByText(new RegExp(`^${messages} msgs · 5 active days ·`)))
       .toHaveCount(messages === 15 ? 1 : 2)
   }
   await page.getByRole("button", { name: "Recent vs prior" }).click()
