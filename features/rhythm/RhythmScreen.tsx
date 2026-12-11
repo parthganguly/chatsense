@@ -2,7 +2,7 @@ import type { DescriptiveChatAnalysis, RelationshipRead } from "@chatsense/core"
 import { Caveat, FolioCard, FolioRow, StatGrid, StatTile } from "@/components/analytics/folio"
 import { NarrativeSection } from "@/components/analytics/NarrativeSection"
 import { TakeawayCard } from "@/components/analytics/TakeawayCard"
-import { OngoingQuietFigure } from "@/components/charts/ReadFigures"
+import { CutoffElapsedFigure } from "@/components/charts/ReadFigures"
 import { DailyActivityFigure, WeekdayAndHourlyFigures } from "@/components/charts/RhythmFigures"
 import type { ReportClock } from "@/features/overview/readModel"
 import { formatDate, formatDateTime, formatMinutes, formatNumber, formatOrdinal, formatPercent, formatTrend } from "@/utils/formatting"
@@ -31,14 +31,14 @@ export function RhythmScreen({
       <TakeawayCard heading="Rhythm & pauses" takeaway={analysis.narrative.takeaways.rhythm} />
 
       {read.ongoingQuiet ? (
-        <OngoingQuietFigure analysis={analysis} read={read} clock={clock} />
+        <CutoffElapsedFigure analysis={analysis} read={read} clock={clock} />
       ) : (
         <FolioCard pad>
-          <p className="strong">End-of-export quiet state</p>
+          <p className="strong">Export cutoff</p>
           <p className="folio-sub">
             {lastTurn?.openAtExportEnd
               ? `The final turn by ${lastTurn.sender} remained open when the export ended on ${endDate}. No following reply is recorded in this file (right-censored).`
-              : `No ongoing-quiet comparison is active beyond the export's last message on ${endDate}.`}
+              : `The last exported message was on ${endDate}. This export contains no observations after it.`}
           </p>
         </FolioCard>
       )}

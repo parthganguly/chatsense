@@ -15,16 +15,12 @@ export type ReadEvidenceItem = { text: string; tone: ParticipantTone | null }
 
 /**
  * The Read: one answer-shaped statement, its state-matched figure, the counted
- * evidence and the limitation, always on the first screen. The text comes from
- * the core's RelationshipRead; where the elapsed-time wording is scoped to the
- * file's cutoff, OverviewScreen passes that scoped text in. Nothing is
- * calculated here.
+ * evidence and the limitation. Headline and summary come from the core
+ * RelationshipRead for every state.
  */
 export function RelationshipReadCard({
   read,
   stateTag,
-  headline,
-  summary,
   clockNote,
   figure,
   evidence,
@@ -33,8 +29,6 @@ export function RelationshipReadCard({
 }: {
   read: RelationshipRead
   stateTag: string
-  headline: string
-  summary: string
   clockNote?: ReactNode
   figure: ReactNode
   evidence: ReadEvidenceItem[]
@@ -49,9 +43,9 @@ export function RelationshipReadCard({
       </div>
       {clockNote}
       <h1 id={REPORT_HEADING_ID} className="read-h1" tabIndex={-1}>
-        {headline}
+        {read.headline}
       </h1>
-      <p className="read-summary">{summary}</p>
+      <p className="read-summary">{read.summary}</p>
 
       {figure}
 

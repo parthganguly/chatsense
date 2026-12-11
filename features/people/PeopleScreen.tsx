@@ -4,7 +4,7 @@ import { NarrativeSection } from "@/components/analytics/NarrativeSection"
 import { buildToneMap, ParticipantMark, toneAt, toneFor, type ToneMap } from "@/components/analytics/participants"
 import { TakeawayCard } from "@/components/analytics/TakeawayCard"
 import { ShareBar } from "@/components/charts/ReadFigures"
-import { formatDecimal, formatMinutes, formatNumber, formatPercent } from "@/utils/formatting"
+import { formatDecimal, formatFollowUpFrequency, formatMinutes, formatNumber, formatPercent } from "@/utils/formatting"
 
 /** Counted sender switches (previous sender to next sender): approximate in groups. */
 function ReplyEdges({ analysis, tones }: { analysis: DescriptiveChatAnalysis; tones: ToneMap }) {
@@ -136,7 +136,7 @@ export function PeopleScreen({ analysis }: { analysis: DescriptiveChatAnalysis }
               main="Follow-ups before a reply"
               value={
                 <>
-                  {formatNumber(summary?.followUpCount)} of {formatNumber(summary?.followUpRelevantTurnCount)} turns ({formatPercent(summary?.followUpRate)})
+                  {formatFollowUpFrequency(summary)}
                   {summary?.medianFollowUpDelayMinutes != null ? (
                     <div className="folio-sub">Median delay {formatMinutes(summary.medianFollowUpDelayMinutes)}</div>
                   ) : null}

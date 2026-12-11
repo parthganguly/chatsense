@@ -152,7 +152,7 @@ function testUnusualCompletedGap() {
   assert.match(read.summary, /already ended; this is history/i)
   assert.ok(read.historicalNote, "expected a historical-next-pattern sentence with 12 completed pauses")
   assert.match(read.historicalNote!, /this chat picked back up all 12 times/i)
-  assert.match(read.historicalNote!, /count of the past, not a promise/i)
+  assert.match(read.historicalNote!, /counts describe restarts recorded in this export/i)
   // Subject of the note is the chat, never a person.
   assert.doesNotMatch(read.historicalNote!, /\b(?:she|he|they) (?:will|would|usually)\b/i)
   assert.equal(read.confidence, "moderate")
@@ -164,11 +164,12 @@ function testUnusualOngoingQuiet() {
   const nowMs = exportEndMs(text) + 15 * DAY_MS
   const read = readForText(text, nowMs)
   assert.equal(read.state, "unusual_silence")
-  assert.match(read.headline, /current quiet is long for this chat/i)
-  assert.match(read.summary, /already run longer than 10 of the 10 earlier day-plus quiet stretches/)
-  // Right-censored wording: "at least ... so far", never a completed claim.
-  assert.match(read.evidence[0], /quiet for at least .* so far/i)
-  assert.doesNotMatch(read.summary, /this quiet (?:ended|lasted)/i)
+  assert.match(read.headline, /^The export ends on /)
+  assert.match(read.summary, /15 days elapsed after the last exported message/)
+  assert.match(read.summary, /includes no later messages/)
+  assert.match(read.evidence[0], /elapsed time is longer than 10 of the 10 completed day-plus pauses/i)
+  assert.match(read.limitation, /cannot establish whether silence continued/)
+  assert.doesNotMatch([read.headline, read.summary, ...read.evidence].join(" "), /current quiet|so far|at least/i)
   assert.ok(read.ongoingQuiet)
   assert.equal(read.ongoingQuiet!.comparableCount, 10)
   assert.equal(read.ongoingQuiet!.longerThanCount, 10)
@@ -183,7 +184,7 @@ function testOrdinaryOngoingQuiet() {
   // ordinary: the hero must not lead with silence.
   assert.notEqual(read.state, "unusual_silence")
   assert.equal(read.state, "carried_contact")
-  // The ongoing quiet is still measured and carried, truthfully censored.
+  // Elapsed clock time is available independently of what leads the report.
   assert.ok(read.ongoingQuiet)
   assert.equal(read.ongoingQuiet!.minutesSoFar, 2 * 24 * 60)
   assert.equal(read.ongoingQuiet!.longerThanCount < read.ongoingQuiet!.comparableCount, true)
@@ -229,12 +230,12 @@ function testExportEndCensoring() {
   const stretches = completedQuietStretches(analysis.relationshipDynamics.turns)
   const nowMs = exportEndMs(text) + 15 * DAY_MS
   const read = buildRelationshipRead(analysis, { nowMs })
-  // The ongoing quiet never joins its own reference distribution: the
+  // Elapsed time never joins its reference distribution: the
   // comparable set is exactly the completed stretches.
   assert.equal(read.ongoingQuiet!.comparableCount, stretches.length)
   // And it is never described as completed.
   assert.doesNotMatch(read.summary, /\bended\b/)
-  assert.match(read.evidence[0], /at least/)
+  assert.match(read.summary, /no later messages/)
 
   // Without a clock, no ongoing-quiet figure is invented.
   const withoutClock = buildRelationshipRead(analysis, { nowMs: null })

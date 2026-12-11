@@ -111,7 +111,7 @@ export function useChatImport(onImported?: () => void): ChatImportState & ChatIm
         const referenceNowMs = Date.now()
         const result = await analyzeInWorker({ text, referenceNowMs }, controller.signal)
         if (mine !== ticket.current) return
-        setReport({ ...result, research: { status: "idle" }, sourceName: file.name, clock: { referenceNowMs, kind: "file" } })
+        setReport({ ...result, research: { status: "idle" }, sourceName: file.name, clock: { referenceNowMs } })
         onImported?.()
       } catch (err) {
         if (mine === ticket.current) setError(getImportErrorMessage(err))
@@ -143,7 +143,7 @@ export function useChatImport(onImported?: () => void): ChatImportState & ChatIm
         ...describeImport(DEMO_EXPORT_TEXT, referenceNowMs),
         sourceName: DEMO_EXPORT_NAME,
         research: { status: "idle" },
-        clock: { referenceNowMs, kind: "demo" },
+        clock: { referenceNowMs },
       })
       onImported?.()
     } catch (err) {

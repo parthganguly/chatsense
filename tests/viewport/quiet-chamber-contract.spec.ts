@@ -68,7 +68,7 @@ test("an evidence trip distinguishes a recorded zero from dates beyond the expor
     const [panel, header] = await Promise.all([inspector.boundingBox(), page.locator(".topbar").boundingBox()])
     return panel && header ? Math.round(panel.y - header.y - header.height) : -Infinity
   }).toBeGreaterThanOrEqual(0)
-  await expect(page.getByText(/not ranked: elapsed time.*under 24h/i)).toBeAttached()
+  await expect(page.getByText(/elapsed time is under 24h, the minimum for comparison with completed day-plus pauses/i)).toBeAttached()
   await expect(page.getByText(/10 messages recorded on this date/i)).toBeVisible()
   await expect(page.getByRole("button", { name: /next recorded date/i })).toBeDisabled()
 

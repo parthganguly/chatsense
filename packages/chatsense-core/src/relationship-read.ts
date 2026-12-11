@@ -31,16 +31,15 @@ import type {
  * One deterministic, answer-shaped hero read over metrics the engine already
  * computes. This is a pure mapping/aggregation layer: it derives no new
  * behavioral math beyond trivially-counted quantities (completed day-plus
- * quiet stretches read off existing conversation turns, and the right-censored
- * "quiet so far" from the export's last message to a caller-supplied clock).
+ * pauses read off existing conversation turns and elapsed time from the
+ * export's last message to a caller-supplied clock).
  * It inspects no message content, states no motive, emotion, attachment or
  * relationship-status claim, and never predicts what a person does.
  *
  * Four states. The strongest supported state leads: each state qualifies only
  * when its own evidence bar is met, and among qualified states the priority is
- * unusual silence → pattern change → carried contact (the acute question
- * outranks the chronic one; every card still carries its own confidence
- * label). Honest insufficiency is a designed first-class answer when no
+ * pause or cutoff timing → pattern change → carried contact. Every card
+ * carries its own confidence label. Honest insufficiency is a designed first-class answer when no
  * substantive state qualifies, never an error.
  */
 
@@ -67,10 +66,9 @@ export interface CompletedQuietStretch {
 }
 
 /**
- * The quiet running from the export's last message to the supplied clock.
- * Right-censored: it has lasted *at least* this long inside the export's
- * horizon, it never joins its own reference distribution, and it must never
- * be described as a completed gap.
+ * Elapsed clock time since the last exported message. The legacy field names
+ * are retained for compatibility. The export gives no observations after its
+ * cutoff, and elapsed time never enters the completed-pause distribution.
  */
 export interface OngoingQuiet {
   /** Minutes from the export's last message to the supplied device time. */
@@ -79,7 +77,7 @@ export interface OngoingQuiet {
   sinceIso: string
   /** Completed day-plus stretches it was ranked against. */
   comparableCount: number
-  /** How many of those completed stretches it has already outlasted. */
+  /** How many completed stretches are shorter than the elapsed time. */
   longerThanCount: number
 }
 
@@ -93,8 +91,8 @@ export interface RelationshipRead {
   /** Up to three dated, counted evidence facts. */
   evidence: string[]
   /**
-   * Historical-next-pattern sentence. Subject is always the chat/pattern,
-   * never a person. Null when unsupported or suppressed.
+   * Historical restart count. Subject is always the chat/pattern, never a person.
+   * Null when unsupported or suppressed.
    */
   historicalNote: string | null
   /**
@@ -109,7 +107,7 @@ export interface RelationshipRead {
   limitation: string
   /** Staleness line; present whenever the read leans on the export's end. */
   stalenessNote: string | null
-  /** Ongoing right-censored quiet, when a device clock was supplied. */
+  /** Elapsed time since the last exported message, when a clock was supplied. */
   ongoingQuiet: OngoingQuiet | null
   /** Which existing analytics tab holds the detailed evidence. */
   detailsSection: NarrativeSectionKey
@@ -117,9 +115,8 @@ export interface RelationshipRead {
 
 export interface RelationshipReadOptions {
   /**
-   * Device clock in epoch milliseconds used only for the right-censored
-   * "quiet so far" figure. Pass null (or omit) to skip the ongoing-quiet
-   * reading entirely; the read stays deterministic for a fixed value.
+   * Device clock in epoch milliseconds used for elapsed time since cutoff.
+   * Pass null (or omit) to skip the elapsed-time read.
    */
   nowMs?: number | null
 }
@@ -201,13 +198,13 @@ function silenceState(
   stretches: CompletedQuietStretch[],
   ongoingQuiet: OngoingQuiet | null,
 ): RelationshipRead | null {
-  const ongoing = qualifyOngoingQuiet(stretches, ongoingQuiet)
-  if (ongoing) return ongoing
+  const elapsed = qualifyElapsedTime(stretches, ongoingQuiet)
+  if (elapsed) return elapsed
 
   return qualifyCompletedQuiet(analysis, stretches, ongoingQuiet)
 }
 
-function qualifyOngoingQuiet(
+function qualifyElapsedTime(
   stretches: CompletedQuietStretch[],
   ongoingQuiet: OngoingQuiet | null,
 ): RelationshipRead | null {
@@ -216,8 +213,9 @@ function qualifyOngoingQuiet(
   if (stretches.length < READ_MIN_COMPARABLE_PAUSES_TO_RANK) return null
   if (!rankIsUnusual(ongoingQuiet.longerThanCount, stretches.length)) return null
 
+  const date = humanDate(ongoingQuiet.sinceIso)
   const evidence = [
-    `No messages appear after ${humanDate(ongoingQuiet.sinceIso)} in this export — quiet for at least ${humanDuration(ongoingQuiet.minutesSoFar)} so far.`,
+    `Elapsed time is longer than ${ongoingQuiet.longerThanCount} of the ${stretches.length} completed day-plus pauses in this export.`,
     restartCompositionSentence(stretches),
     durationSpreadSentence(stretches),
   ]
@@ -225,14 +223,14 @@ function qualifyOngoingQuiet(
   return {
     state: "unusual_silence",
     carriedContactLabel: null,
-    headline: "The current quiet is long for this chat.",
-    summary: `Counting from the export's last message, this quiet has already run longer than ${ongoingQuiet.longerThanCount} of the ${stretches.length} earlier day-plus quiet stretches in this export.`,
+    headline: `The export ends on ${date}.`,
+    summary: `${humanDuration(ongoingQuiet.minutesSoFar)} elapsed after the last exported message. This export includes no later messages.`,
     evidence,
     ...historicalNoteFields(stretches),
     confidence: silenceConfidence(stretches.length),
     confidenceLabel: takeawayConfidenceLabel(silenceConfidence(stretches.length)),
     limitation:
-      "Longer than usual is a timing fact from this export alone. It cannot say why this chat is quiet, and it cannot see messages, calls, or contact happening anywhere else.",
+      "This export cannot establish whether silence continued after its last message or show contact outside this chat.",
     stalenessNote: stalenessLine(ongoingQuiet.sinceIso),
     ongoingQuiet,
     detailsSection: "rhythm",
@@ -327,7 +325,7 @@ function historicalNoteFields(
   )
   const top = ranked[0]
   return {
-    historicalNote: `After earlier day-plus pauses, this chat picked back up all ${completed.length} times inside this export — ${top[1]} of those restarts began with a message from ${top[0]}. That is a count of the past, not a promise about this quiet.`,
+    historicalNote: `After earlier day-plus pauses, this chat picked back up all ${completed.length} times inside this export — ${top[1]} of those restarts began with a message from ${top[0]}. These counts describe restarts recorded in this export.`,
     historicalNoteSuppressed: false,
   }
 }
@@ -524,8 +522,8 @@ function carriedContactState(
     return {
       ...base,
       carriedContactLabel: "mixed",
-      headline: "The lean is one-sided, but the history is short.",
-      summary: `${leader} ${leanDescription} in this export, but the export is too short to compare periods, so whether that has been steady cannot be said.`,
+      headline: "The recorded measures lean toward one person.",
+      summary: `${leader} ${leanDescription} in this export. Period comparisons in this export do not establish whether this pattern held over time.`,
       confidence: "limited",
       confidenceLabel: takeawayConfidenceLabel("limited"),
       limitation,
@@ -703,7 +701,7 @@ function insufficiencyState(
   }
   if (stretches.length < READ_MIN_COMPARABLE_PAUSES_TO_RANK) {
     missing.push(
-      `${stretches.length} completed day-plus quiet ${stretches.length === 1 ? "stretch" : "stretches"} — ranking a quiet needs at least ${READ_MIN_COMPARABLE_PAUSES_TO_RANK}.`,
+      `${stretches.length} completed day-plus quiet ${stretches.length === 1 ? "stretch" : "stretches"}. Comparing elapsed time with completed pauses needs at least ${READ_MIN_COMPARABLE_PAUSES_TO_RANK} such pauses.`,
     )
   }
   const maxReplies = Math.max(0, ...dynamics.participantSummaries.map((participant) => participant.replySampleCount))

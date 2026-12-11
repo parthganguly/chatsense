@@ -8,13 +8,11 @@ import {
 import { FigureBox, TextTable } from "@/components/analytics/folio"
 import { ParticipantMark, toneAt, toneFor, type ToneMap } from "@/components/analytics/participants"
 import {
-  isOngoingQuietRankable,
-  isStaleExportContext,
+  isElapsedTimeRankable,
   MIN_COMPARABLE_FOR_RANK,
   primaryShift,
-  quietRankNote,
-  resolveReferenceClock,
-  type QuietRankNote,
+  elapsedRankNote,
+  type ElapsedRankNote,
   type ReportClock,
 } from "@/features/overview/readModel"
 import {
@@ -23,6 +21,7 @@ import {
   formatDateRange,
   formatDateTime,
   formatDateTimeWithYear,
+  formatFollowUpFrequency,
   formatMetricValue,
   formatMinutes,
   formatNumber,
@@ -229,22 +228,21 @@ export function CarriedContactFigure({ analysis, tones }: { analysis: Descriptiv
     <FigureBox
       title="Contact-maintenance constructs"
       range={`${formatNumber(summaries.length)} participants`}
-      caption={`Shows the four constructs checked by the contact-maintenance read with exact event denominators. Total message volume (${formatNumber(totalMessages)} msgs): ${summaries.map((summary) => `${summary.sender} ${formatNumber(summary.messageCount)}`).join(", ")}.`}
+      caption={`Shows the four constructs checked by the contact-maintenance read with their corresponding counts. Total message volume (${formatNumber(totalMessages)} msgs): ${summaries.map((summary) => `${summary.sender} ${formatNumber(summary.messageCount)}`).join(", ")}.`}
     >
       {bars("Conversation thread starts", (summary) => summary.threadStarts)}
       {bars("Restarts after 24h+ pauses", (summary) => summary.reconnectionCount)}
       {followUps.length > 0 ? (
         <div className="share-block">
           <div className="dumbbell-top">
-            <span className="share-title">Follow-up rate before a reply</span>
-            <span className="tnum muted">Per-sender turn rate</span>
+            <span className="share-title">Follow-up events and eligible turns</span>
+            <span className="tnum muted">A turn can contain multiple follow-ups</span>
           </div>
           <div className="dumbbell-legend legend-flush">
             {followUps.map((summary, index) => (
               <span key={summary.sender} className="legend-item tnum">
                 <ParticipantMark tone={toneFor(tones, summary.sender, index)} className="flat" />
-                <bdi>{summary.sender}</bdi>: <strong>{formatPercent(summary.followUpRate)}</strong> ({formatNumber(summary.followUpCount)} of{" "}
-                {formatNumber(summary.followUpRelevantTurnCount)} turns)
+                <bdi>{summary.sender}</bdi>: <strong>{formatFollowUpFrequency(summary)}</strong>
               </span>
             ))}
           </div>
@@ -255,14 +253,14 @@ export function CarriedContactFigure({ analysis, tones }: { analysis: Descriptiv
   )
 }
 
-function rankText(note: QuietRankNote): string {
+function rankText(note: ElapsedRankNote): string {
   switch (note.kind) {
     case "ranked":
-      return `Longer than ${formatNumber(note.longerThanCount)} of ${formatNumber(note.comparableCount)} comparable completed day-plus (24h+) pauses.`
+      return `Elapsed time is longer than ${formatNumber(note.longerThanCount)} of ${formatNumber(note.comparableCount)} completed day-plus pauses in this export.`
     case "under_day":
-      return `Not ranked: elapsed time (${formatDuration(note.minutesSoFar)}) is under 24h; ranking compares only quiet stretches of 24h or longer against earlier completed day-plus pauses (${formatNumber(note.comparableCount)} in this export).`
+      return `Elapsed time is under 24h, the minimum for comparison with completed day-plus pauses (${formatNumber(note.comparableCount)} in this export).`
     case "too_few":
-      return `Not ranked: ranking requires at least ${formatNumber(MIN_COMPARABLE_FOR_RANK)} earlier completed day-plus (24h+) pauses (this export has ${formatNumber(note.comparableCount)}).`
+      return `Comparison requires at least ${formatNumber(MIN_COMPARABLE_FOR_RANK)} completed day-plus pauses. This export has ${formatNumber(note.comparableCount)}.`
   }
 }
 
@@ -273,43 +271,36 @@ function median(values: number[]): number | null {
   return sorted.length % 2 === 1 ? sorted[middle] : Math.round((sorted[middle - 1] + sorted[middle]) / 2)
 }
 
-/**
- * Right-censored quiet. The right panel is time elapsed since the file's last
- * message as of a named clock; the export cannot show whether silence continued
- * after its cutoff. Completed day-plus pauses stay on the left, never mixed with
- * the open stretch or with the all-gaps median.
- */
-export function OngoingQuietFigure({ analysis, read, clock }: { analysis: DescriptiveChatAnalysis; read: RelationshipRead; clock: ReportClock }) {
+/** Completed in-export pauses and elapsed time since the last exported message. */
+export function CutoffElapsedFigure({ analysis, read, clock }: { analysis: DescriptiveChatAnalysis; read: RelationshipRead; clock: ReportClock }) {
   const quiet = read.ongoingQuiet
   if (!quiet) return null
   const dynamics = analysis.relationshipDynamics
   const endDate = formatDate(analysis.overview.endedAt)
   const endDateTime = formatDateTimeWithYear(analysis.overview.endedAt)
-  const rankable = isOngoingQuietRankable(quiet)
-  const stale = isStaleExportContext(quiet, clock)
-  const reference = resolveReferenceClock(clock)
+  const rankable = isElapsedTimeRankable(quiet)
+  const reference = formatDateTimeWithYear(clock.referenceNowMs)
   const stretches = completedQuietStretches(dynamics.turns)
   const durations = stretches.map((stretch) => stretch.durationMinutes)
   const longestAll = analysis.silenceSummary.longestSilenceMinutes ?? dynamics.pauseSummary.longestPauses[0]?.durationMinutes ?? null
   const medianAll = dynamics.pauseSummary.medianInterMessageGapMinutes
-  const note = rankText(quietRankNote(quiet))
+  const note = rankText(elapsedRankNote(quiet))
   const allGaps = medianAll !== null ? ` Separate all-gap reference (all observed gaps, including short back-and-forth replies): median ${formatMinutes(medianAll)}, longest ${formatMinutes(longestAll)}.` : ""
-  const aria = `${stale ? "Elapsed time since export cutoff" : "Completed day-plus pauses vs ongoing quiet"}: ${stretches.length} completed day-plus pauses, export stops ${endDateTime}, ${formatDuration(quiet.minutesSoFar)} elapsed as of ${reference.label}. ${note}`
+  const aria = `Completed pauses and time since export cutoff: ${stretches.length} completed day-plus pauses, export stops ${endDateTime}, ${formatDuration(quiet.minutesSoFar)} elapsed as of ${reference}. The export cannot establish whether silence continued after its last message. ${note}`
 
   return (
     <FigureBox
-      title={stale ? "Export cutoff vs elapsed time since last message" : "Completed 24h+ pauses vs open quiet"}
+      title="Completed pauses and time since export cutoff"
       range={`Export stops ${endDate}`}
       caption={
         <>
-          <strong>{stale ? "Conditional on export cutoff:" : "Right-censored:"}</strong> The file stops on {endDate}. The elapsed figure measures time since its
-          last message. The export cannot establish whether silence continued after that date. {note}
+          The export cannot establish whether silence continued after its last message. {note}
           {allGaps}
         </>
       }
     >
       <div className="clock-note tnum">
-        <strong>Measured as of {reference.label}</strong> · Last exported message: {endDateTime}
+        <strong>Measured as of {reference}</strong> · Last exported message: {endDateTime}
       </div>
       <div className="quiet-track" role="img" aria-label={aria}>
         <div className="quiet-past">
@@ -332,7 +323,7 @@ export function OngoingQuietFigure({ analysis, read, clock }: { analysis: Descri
         <div className={`quiet-open${rankable ? "" : " unranked"}`}>
           <div className="small semibold">Elapsed since the last exported message</div>
           <div className="tnum strong">
-            {formatDuration(quiet.minutesSoFar)} {stale ? "since cutoff" : "so far"}
+            {formatDuration(quiet.minutesSoFar)} since export cutoff
           </div>
           <div className="small">After cutoff · no observations</div>
         </div>
@@ -341,7 +332,7 @@ export function OngoingQuietFigure({ analysis, read, clock }: { analysis: Descri
   )
 }
 
-/** A completed unusual pause: history that already ended inside the export, never an open quiet. */
+/** A completed unusual pause ended inside the export. */
 export function CompletedPauseFigure({ analysis, read }: { analysis: DescriptiveChatAnalysis; read: RelationshipRead }) {
   const stretches = completedQuietStretches(analysis.relationshipDynamics.turns)
   const endDate = formatDate(analysis.overview.endedAt)
@@ -359,7 +350,7 @@ export function CompletedPauseFigure({ analysis, read }: { analysis: Descriptive
         caption={
           <>
             <strong>Completed historical pause:</strong> Longer than {formatNumber(longerThan)} of {formatNumber(earlier.length)} earlier completed day-plus
-            (24h+) pauses. Because this stretch already ended inside the export, it is history — not an ongoing quiet.
+            (24h+) pauses. This pause ended inside the export.
           </>
         }
       >
@@ -394,7 +385,7 @@ export function CompletedPauseFigure({ analysis, read }: { analysis: Descriptive
     <FigureBox
       title="Completed unusual pause (historical)"
       range={`Export stops ${endDate}`}
-      caption="Already ended inside this export; historical timing measurement rather than an open quiet."
+      caption="This pause ended inside the export."
     >
       <p className="folio-sub">{facts[0]}</p>
       {facts[2] ? <p className="folio-sub">{facts[2]}</p> : null}
