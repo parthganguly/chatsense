@@ -58,7 +58,7 @@ const rules: Record<MetricKey, Rule> = {
     `Each period needs at least ${formatNumber(MIN_FOLLOW_UP_RELEVANT_TURNS_PER_PARTICIPANT)} eligible turns by this person. With fewer, the values are withheld.`,
   ),
   messages_per_active_day: {
-    line: `A notable shift in messages per active day is at least ${formatNumber(NOTABLE_MESSAGES_PER_ACTIVE_DAY_RELATIVE_PCT)}% from the earlier period.`,
+    line: `ChatSense rounds the percentage change to a whole number. It flags a change of at least ${formatNumber(NOTABLE_MESSAGES_PER_ACTIVE_DAY_RELATIVE_PCT)}% from the earlier period.`,
     details: [
       `10/day → ${Math.round(10 + (10 * NOTABLE_MESSAGES_PER_ACTIVE_DAY_RELATIVE_PCT) / 100)}/day is ${formatNumber(NOTABLE_MESSAGES_PER_ACTIVE_DAY_RELATIVE_PCT)}%. A drop counts the same way.`,
       "An earlier rate of 0 has no percentage change, so it is never notable. An unobserved rate isn’t compared.",

@@ -35,7 +35,7 @@ const cases = [
   {
     option: "Messages per active day",
     metric: "messages_per_active_day",
-    line: `A notable shift in messages per active day is at least ${NOTABLE_MESSAGES_PER_ACTIVE_DAY_RELATIVE_PCT}% from the earlier period.`,
+    line: `ChatSense rounds the percentage change to a whole number. It flags a change of at least ${NOTABLE_MESSAGES_PER_ACTIVE_DAY_RELATIVE_PCT}% from the earlier period.`,
     body: [`is ${NOTABLE_MESSAGES_PER_ACTIVE_DAY_RELATIVE_PCT}%`, "earlier rate of 0", "never notable", "no additional sample minimum"],
   },
   {

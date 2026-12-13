@@ -81,7 +81,34 @@ test("a short input cannot borrow the longer comparison, even with large text", 
   const r = person(page, "Ravi")
   await expect(r.locator(".scope-val")).toHaveText(["Unavailable", "1.5h → 30m"])
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  // A page can have no horizontal overflow while splitting the unit from its number.
+  const cell = r.locator(".scope-cell").last()
+  await expect(cell.locator(".scope-cell-label")).toBeVisible()
+  expect(await cell.evaluate((node) => node.getBoundingClientRect().width)).toBeGreaterThan(190)
   await r.click()
   await expect(page.locator("#mode-recentPrior")).toHaveAttribute("aria-pressed", "true")
   await expect(page.locator("#compare-measure option:checked")).toHaveText("Ravi · Median reply timing")
+})
+
+test("three qualifying windows allow a recent comparison without a four-window result", async ({ page }) => {
+  await open(page, april.trim().split("\n").slice(20).join("\n"))
+  await expect(page.locator("#explore-changes")).toContainText("3 of")
+  const r = person(page, "Ravi")
+  await expect(r.locator(".scope-val")).toHaveText(["Unavailable", "1.5h → 30m"])
+  await r.click()
+  await expect(page.locator("#mode-recentPrior")).toHaveAttribute("aria-pressed", "true")
+  await expect(page.locator(".period-pair").first()).toContainText("found 3")
+})
+
+test("a chat-wide rate belongs to the chat and its detail includes active days", async ({ page }) => {
+  // Repeat messages at their original timestamps to vary only the event density.
+  const input = april.trim().split("\n").flatMap((line, i) => i < 40 ? [line] : Array(5).fill(line))
+  await open(page, input.join("\n"))
+  const row = page.locator(".scope-preview-row")
+  await expect(row).toHaveCount(1)
+  await expect(row.locator(".scope-row-name")).toHaveText("This chat")
+  await expect(row.locator(".scope-val").first()).toHaveText("10/day → 50/day")
+  await row.click()
+  await expect(page.locator("#compare-measure option:checked")).toHaveText("Messages per active day")
+  await expect(page.locator(".period-pair").first().locator(".period-base")).toHaveText(["40 messages on 4 active days", "200 messages on 4 active days"])
 })
