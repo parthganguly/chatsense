@@ -475,7 +475,7 @@ bdi {
 @media (hover: hover) and (pointer: fine) {
   .btn-pill:hover:not(:disabled),
   .btn-paper:hover:not(:disabled),
-  .q-card:hover:not(:disabled),
+  .export-index button:hover,
   .rail-link:hover:not(:disabled),
   .chap-btn:hover:not([aria-selected="true"]) {
     border-color: var(--rule-strong);
@@ -630,7 +630,7 @@ details.fold summary::after {
   flex-shrink: 0;
 }
 
-details.fold[open] summary::after {
+details.fold[open] > summary::after {
   content: "−";
 }
 
@@ -775,9 +775,7 @@ details.fold[open] summary::after {
   gap: 6px 12px;
   font-size: 0.8125rem;
   color: var(--muted);
-  padding-bottom: 12px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid var(--rule);
+  margin-bottom: 10px;
 }
 
 .boundary-bar strong {
@@ -795,15 +793,15 @@ details.fold[open] summary::after {
   border: 1px solid var(--rule);
   color: var(--ink);
   font-weight: 600;
-  min-height: 32px;
+  min-height: 44px;
 }
 
 .chapter-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding-bottom: 14px;
-  margin-bottom: 18px;
+  /* Flex gap is absent in Android 11's stock WebView. */
+  margin: -3px -3px 10px;
+  padding-bottom: 7px;
   border-bottom: 1px solid var(--rule);
 }
 
@@ -815,8 +813,9 @@ details.fold[open] summary::after {
 
 .chap-btn {
   flex: 1 1 auto;
+  margin: 3px;
   min-height: 44px;
-  padding: 6px 12px;
+  padding: 6px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--rule);
   background: var(--paper);
@@ -906,7 +905,7 @@ details.fold[open] summary::after {
 }
 
 /* ==========================================================================
-   Folio Surfaces, Evidence Lists, Paired Questions, Figures
+   Folio Surfaces, Evidence Lists, Comparisons, Figures
    ========================================================================== */
 
 .folio-card {
@@ -1000,65 +999,91 @@ details.fold[open] summary::after {
 .ev-mark.shape-sq { border-radius: 2px; }
 .ev-mark.shape-dia { border-radius: 1px; transform: rotate(45deg); }
 
-/* Paired Questions (Astra: first screen disagrees with itself) */
-.q-pair {
-  display: grid;
-  gap: 10px;
-  margin-bottom: 18px;
+/* An index of the recorded activity, before the automatic reading. */
+.export-index {
+  margin-bottom: 1.25rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--paper);
 }
 
-.q-card {
-  width: 100%;
+.export-index button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   text-align: left;
+  align-items: center;
+  min-height: 44px;
+  width: 100%;
+  padding: 9px 14px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.export-index button + button { border-top: 1px solid var(--rule); }
+.export-index button > span:last-child { font-size: 1.125rem; color: var(--accent); }
+.export-index strong { color: var(--ink); display: block; font-size: 0.9375rem; }
+.sender-list { display: flex; flex-wrap: wrap; }
+.sender-list > span { min-width: 0; margin-right: 0.875rem; }
+.withheld-link {
+  min-height: 44px;
+  width: 100%;
+  color: var(--accent);
+  text-align: left;
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The two scopes always describe the same person and measure. */
+.measure-comparison {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.measure-comparison label { display: block; font-weight: 600; }
+.measure-comparison select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  margin: 4px 0 8px;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--paper);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-sm);
+}
+
+.measure-definition { color: var(--ink-2); }
+.period-pair {
   background: var(--paper);
   border: 1px solid var(--rule);
   border-radius: var(--radius-md);
-  padding: 14px 16px;
-  display: block;
+  margin-bottom: 8px;
+  padding: 10px 12px;
 }
 
-.q-card.insuff {
-  background: var(--recess);
-  border-style: dashed;
-  border-color: var(--rule-strong);
-}
-
-.q-head {
+.period-pair-title, .period-measure {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  gap: 6px 10px;
-  margin-bottom: 6px;
+  row-gap: 2px;
 }
 
-.q-title {
-  font-family: var(--serif);
-  font-size: 1.0625rem;
-  font-weight: 600;
-  color: var(--ink);
-  margin: 0;
-}
+.period-pair-title > strong, .period-measure > div { margin-right: 12px; }
+.period-pair-title { color: var(--accent); font-weight: 600; }
+.period-measure { margin-top: 6px; border-top: 1px solid var(--rule); padding-top: 6px; }
+.period-measure > div { flex: 1 1 11rem; min-width: 0; }
+.period-measure strong { font-size: 1.125rem; }
+.period-base { color: var(--muted); font-size: 0.8125rem; }
 
-.q-body {
-  font-size: 0.875rem;
-  color: var(--ink-2);
-  margin: 0 0 8px;
-}
-
-.q-foot {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--accent);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-
-.q-card.insuff .q-foot {
-  color: var(--ink-2);
-}
+/* Legacy Android WebView lacks flex gap and otherwise runs names together. */
+.legend-flush > .legend-item { margin-right: 0.5rem; }
+.legend-flush .ev-mark { margin-right: 3px; }
 
 /* Badges */
 .badge {
@@ -1103,11 +1128,11 @@ details.fold[open] summary::after {
 
 /* Figure Container */
 .figure-box {
+  margin: 0 0 18px;
   background: var(--paper);
   border: 1px solid var(--rule);
   border-radius: var(--radius-md);
   padding: 14px 16px;
-  margin-bottom: 18px;
 }
 
 .fig-head {
@@ -1443,7 +1468,7 @@ details.fold[open] summary::after {
 }
 
 .seg-btn {
-  min-height: 40px;
+  min-height: 44px;
   padding: 6px 12px;
   border-radius: var(--radius-sm);
   font-size: 0.875rem;

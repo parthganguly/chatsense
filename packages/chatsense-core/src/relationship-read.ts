@@ -1,5 +1,6 @@
 import type { DescriptiveChatAnalysis } from "./chat-analyzer"
 import {
+  EARLY_LATE_MIN_ELIGIBLE_WINDOWS,
   NARRATIVE_BALANCED_MAX_TOP_SHARE_PCT,
   NARRATIVE_HIGH_FOLLOW_UP_RATE_PCT,
   NARRATIVE_MAINTENANCE_MIN_FOLLOW_UP_RELEVANT_TURNS,
@@ -341,6 +342,10 @@ function patternChangeState(
   if (ranked.length === 0) return null
 
   const primary = ranked[0]
+  const primaryComparison = dynamics.earlyLate.changes.includes(primary) ? dynamics.earlyLate : dynamics.recentPrior
+  const hasSkippedWindows = [primaryComparison.earlierPeriod, primaryComparison.laterPeriod].some(
+    ({ windowIndices: indices }) => indices.some((value, i) => i > 0 && value !== indices[i - 1] + 1),
+  )
   const confirmedTwice = hasSameChangeInBothComparisons(dynamics.earlyLate, dynamics.recentPrior)
   const distinctSignals = new Set(ranked.map((change) => `${change.metric}:${change.sender ?? ""}`)).size
   const confidence: TakeawayConfidence = confirmedTwice || distinctSignals >= 2 ? "strong" : "moderate"
@@ -349,7 +354,7 @@ function patternChangeState(
     state: "pattern_change",
     carriedContactLabel: null,
     headline: "The pattern in this chat measurably changed.",
-    summary: changeSummarySentence(primary),
+    summary: changeSummarySentence(primary) + (hasSkippedWindows ? " Some dates inside these ranges were excluded because their windows didn’t qualify." : ""),
     evidence: ranked.slice(0, 3).map(changeEvidenceSentence),
     historicalNote: null,
     historicalNoteSuppressed: false,
@@ -682,12 +687,13 @@ function insufficiencyState(
 ): RelationshipRead {
   const dynamics = analysis.relationshipDynamics
   const missing: string[] = []
+  const group = analysis.overview.participantCount > 2
 
   const spanDays = exportSpanDays(analysis.overview.startedAt, analysis.overview.endedAt)
   if (!dynamics.earlyLate.available) {
     const eligible = dynamics.adaptiveWindows.filter((bucket) => bucket.eligible).length
     missing.push(
-      `${spanDays} ${spanDays === 1 ? "day" : "days"} of messages with ${eligible} eligible comparison ${eligible === 1 ? "window" : "windows"} — a period comparison needs 4.`,
+      `${spanDays} ${spanDays === 1 ? "day" : "days"} of messages with ${eligible} eligible comparison ${eligible === 1 ? "window" : "windows"} — early vs late needs ${EARLY_LATE_MIN_ELIGIBLE_WINDOWS}.`,
     )
   }
   const threadStartsTotal = dynamics.participantSummaries.reduce(
@@ -712,16 +718,18 @@ function insufficiencyState(
   return {
     state: "insufficient_evidence",
     carriedContactLabel: null,
-    headline: "Not enough here to read a pattern yet.",
-    summary:
-      "This export is too short or too sparse for an honest pattern read. That is the answer, not an error — nothing is filled in with a guess.",
+    headline: group ? "Group participation" : "Not enough here to read a pattern yet.",
+    summary: group
+      ? "The counts describe activity across the group. A two-person contact balance doesn’t apply here."
+      : "This export is too short or too sparse for an honest pattern read. That is the answer, not an error — nothing is filled in with a guess.",
     evidence: missing.slice(0, 3),
     historicalNote: null,
     historicalNoteSuppressed: false,
     confidence: "limited",
     confidenceLabel: takeawayConfidenceLabel("limited"),
-    limitation:
-      "If the chat is older than this export, re-export with the full history for a fuller read. Nothing here means something is wrong.",
+    limitation: group
+      ? "A sender switch records who wrote next. The export can’t establish who they were answering."
+      : "If the chat is older than this export, re-export with the full history for a fuller read. Nothing here means something is wrong.",
     stalenessNote: stalenessLine(analysis.overview.endedAt),
     ongoingQuiet,
     detailsSection: "overview",

@@ -5,6 +5,7 @@ import {
   type MetricChange,
   type RelationshipRead,
 } from "@chatsense/core"
+import { includedDates } from "@/features/changes/comparisonPresentation"
 import { FigureBox, TextTable } from "@/components/analytics/folio"
 import { ParticipantMark, toneAt, toneFor, type ToneMap } from "@/components/analytics/participants"
 import {
@@ -18,7 +19,6 @@ import {
 import {
   formatChangeDirection,
   formatDate,
-  formatDateRange,
   formatDateTime,
   formatDateTimeWithYear,
   formatFollowUpFrequency,
@@ -62,15 +62,15 @@ export function PeriodShiftFigure({ analysis, tones }: { analysis: DescriptiveCh
   const singleMetric = rows.every((row) => row.metric === lead.metric)
   const numbers = rows.flatMap((row) => [row.earlierValue, row.laterValue]).filter((value): value is number => typeof value === "number")
   const maxValue = Math.max(...numbers, 1)
-  const earlySpan = formatDateRange(comparison.earlierPeriod.start, comparison.earlierPeriod.end)
-  const lateSpan = formatDateRange(comparison.laterPeriod.start, comparison.laterPeriod.end)
+  const earlySpan = includedDates(comparison.earlierPeriod, analysis.relationshipDynamics.adaptiveWindows)
+  const lateSpan = includedDates(comparison.laterPeriod, analysis.relationshipDynamics.adaptiveWindows)
   const place = (value: number | string | null) => Math.max(6, Math.min(94, (Number(value) / maxValue) * 86 + 6))
 
   return (
     <FigureBox
       title={singleMetric ? shiftTitle(lead) : "Notable measured shifts"}
-      range={`${comparison.label}: ${earlySpan} vs ${lateSpan}`}
-      caption="Each track plots two separate period values with exact event counts (n). Tracks stay separate so no unmeasured mid-window crossing date is implied."
+      range={comparison.label}
+      caption="Only the listed windows count. The values compare whole periods and do not pinpoint a day of change."
       after={
         <TextTable
           summary="Text table for this chart"

@@ -28,6 +28,7 @@ const focusSoon = (id: string) => requestAnimationFrame(() => document.getElemen
 
 export default function ChatSenseApp() {
   const nav = useReportNavigation()
+  const [selectedMeasure, setSelectedMeasure] = useState<number | null>(null)
   const [selectedDay, setSelectedDay] = useState<string | null>(null)
   const [importFocus, setImportFocus] = useState(0)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -36,6 +37,7 @@ export default function ChatSenseApp() {
   const { reset } = nav
   const handleImported = useCallback(() => {
     reset(true)
+    setSelectedMeasure(null)
     setSelectedDay(null)
   }, [reset])
   const { analysis, relationshipRead, clock, research, requestResearch, cancelResearch, error, importFile, importFromSource, importDemo, isLoading, loadingName, messageCount, setError, cancel, clear, sourceName } =
@@ -78,6 +80,7 @@ export default function ChatSenseApp() {
   const clearChat = () => {
     reset(false)
     clear()
+    setSelectedMeasure(null)
     setSelectedDay(null)
     setImportFocus((count) => count + 1)
   }
@@ -118,8 +121,10 @@ export default function ChatSenseApp() {
   const selectTab = (tab: ReportTab) => {
     if (tab !== view.dest) nav.go(tab)
   }
-  const jump = (target: EvidenceJump) =>
+  const jump = (target: EvidenceJump) => {
+    if (target.triggerId === "btn-read-details" && target.dest === "changes") setSelectedMeasure(null)
     nav.go(target.dest, { targetId: target.targetId, triggerId: target.triggerId, mode: target.mode })
+  }
   const goForecast = () => nav.go("changes", { targetId: FORECASTING_ID })
   const selectDay = (day: string, focusId: string) => {
     setSelectedDay(day)
@@ -206,6 +211,8 @@ export default function ChatSenseApp() {
             {view.dest === "changes" && <ChangesScreen
               analysis={analysis}
               mode={view.mode}
+              selectedIndex={selectedMeasure}
+              onSelect={setSelectedMeasure}
               onModeChange={nav.setMode}
               research={research}
               onRequestResearch={requestResearch}

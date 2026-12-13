@@ -1,8 +1,9 @@
-import type { DescriptiveChatAnalysis, DynamicsComparison, MetricChange } from "@chatsense/core"
-import { Badge, Caveat, FolioCard, FolioRow, TextTable, type BadgeKind } from "@/components/analytics/folio"
+import type { AdaptiveWindow, DescriptiveChatAnalysis, DynamicsComparison, MetricChange } from "@chatsense/core"
+import { MIN_WINDOW_ACTIVE_DAYS, MIN_WINDOW_MESSAGES } from "@chatsense/core/contract"
+import { Badge, Caveat, Disclosure, FolioCard, FolioRow, TextTable, type BadgeKind } from "@/components/analytics/folio"
 import { NarrativeSection } from "@/components/analytics/NarrativeSection"
 import { TakeawayCard } from "@/components/analytics/TakeawayCard"
-import { CHANGES_NOT_COMPARED_ID, type ComparisonMode } from "@/components/navigation/navigationTypes"
+import { CHANGES_NOT_COMPARED_ID, REPORT_HEADING_ID, type ComparisonMode } from "@/components/navigation/navigationTypes"
 import {
   formatChangeDirection,
   formatDateRange,
@@ -12,6 +13,8 @@ import {
   formatPercent,
 } from "@/utils/formatting"
 import type { ResearchState } from "@/features/import/evaluateResearchInWorker"
+import { MeasureComparison } from "./MeasureComparison"
+import { includedDates, sampleNote } from "./comparisonPresentation"
 import { ForecastingResearch } from "./ForecastingResearch"
 
 function ChangeTitle({ change }: { change: MetricChange }) {
@@ -40,9 +43,11 @@ function MeasuredRow({ change }: { change: MetricChange }) {
           <div>
             {formatMetricValue(change.metric, change.earlierValue)} → {formatMetricValue(change.metric, change.laterValue)}
           </div>
-          <div className="row-badge">
-            <Badge kind={directionKind(change)}>{formatChangeDirection(change.direction)}</Badge>
-          </div>
+          {change.notable ? (
+            <div className="row-badge">
+              <Badge kind={directionKind(change)}>{formatChangeDirection(change.direction)}</Badge>
+            </div>
+          ) : null}
         </>
       }
     />
@@ -60,14 +65,14 @@ function UncomparedRow({ change }: { change: MetricChange }) {
       sub={
         missing
           ? `Not observed in one or both periods (earlier: ${formatMetricValue(change.metric, change.earlierValue)}, later: ${formatMetricValue(change.metric, change.laterValue)}; n=${formatNumber(change.earlierSampleSize)}, ${formatNumber(change.laterSampleSize)}).`
-          : `Sample below comparison floor: ${formatNumber(change.earlierSampleSize)} earlier, ${formatNumber(change.laterSampleSize)} later.`
+          : `Sample below comparison floor: ${formatNumber(change.earlierSampleSize)} earlier, ${formatNumber(change.laterSampleSize)} later. ${sampleNote(change)}`
       }
       value={<Badge kind={missing ? "unavail" : "insuff"}>{missing ? "Unavailable" : "Too few events"}</Badge>}
     />
   )
 }
 
-function ComparisonBlock({ comparison }: { comparison: DynamicsComparison }) {
+function ComparisonBlock({ comparison, windows }: { comparison: DynamicsComparison; windows: AdaptiveWindow[] }) {
   if (!comparison.available) {
     return (
       <FolioCard pad recessed>
@@ -83,7 +88,7 @@ function ComparisonBlock({ comparison }: { comparison: DynamicsComparison }) {
   const uncompared = changes.filter((change) => change.evidenceState !== "sufficient")
   const periodLine = (name: string, period: typeof earlier) => (
     <div className="folio-sub tnum period-line">
-      <strong>{name}:</strong> {formatDateRange(period.start, period.end, { includeYear: true })} ({formatNumber(period.messageCount)} msgs,{" "}
+      <strong>{name}:</strong> {includedDates(period, windows)} ({formatNumber(period.messageCount)} msgs,{" "}
       {formatNumber(period.activeDays)} active days, {formatNumber(period.turnCount)} turns, {formatNumber(period.threadCount)} threads,{" "}
       {formatNumber(period.reconnectionCount)} restarts)
     </div>
@@ -110,7 +115,7 @@ function ComparisonBlock({ comparison }: { comparison: DynamicsComparison }) {
         </FolioCard>
       )}
 
-      <h2 className="section-h2">Sufficiently supported stable measures ({formatNumber(stable.length)})</h2>
+      <h2 className="section-h2">Below the notable-change threshold ({formatNumber(stable.length)})</h2>
       {stable.length ? (
         <FolioCard>
           {stable.map((change) => (
@@ -119,7 +124,7 @@ function ComparisonBlock({ comparison }: { comparison: DynamicsComparison }) {
         </FolioCard>
       ) : (
         <FolioCard pad>
-          <p className="folio-sub">No additional stable measures met sample minimums.</p>
+          <p className="folio-sub">No additional measures met the sample minimums.</p>
         </FolioCard>
       )}
 
@@ -145,18 +150,17 @@ function ComparisonBlock({ comparison }: { comparison: DynamicsComparison }) {
 }
 
 function AdaptiveWindows({ analysis }: { analysis: DescriptiveChatAnalysis }) {
-  const { adaptiveWindows: windows, windowSizeDays } = analysis.relationshipDynamics
+  const { adaptiveWindows: windows } = analysis.relationshipDynamics
   if (!windows.length) return null
   return (
     <>
       <h2 className="section-h2">Adaptive export windows ({formatNumber(windows.length)})</h2>
-      <p className="section-lead">Sequential {formatNumber(windowSizeDays)}-day export slices used to form eligible comparison periods.</p>
       <FolioCard>
         {windows.map((window) => (
           <div key={window.index} className="folio-row folio-row-block">
             <div className="task-head">
               <strong className="tnum">
-                Window {formatNumber(window.index + 1)} · {formatDateRange(window.start, window.end)}
+                Window {formatNumber(window.index + 1)} · {formatDateRange(window.start, window.end, { includeYear: true })}
               </strong>
               <span className="badge-pair">
                 <Badge kind={window.partial ? "warn" : "neutral"}>{window.partial ? "Partial" : "Full"}</Badge>{" "}
@@ -192,6 +196,8 @@ export function ChangesScreen({
   analysis,
   mode,
   onModeChange,
+  selectedIndex,
+  onSelect,
   research,
   onRequestResearch,
   onCancelResearch,
@@ -204,13 +210,35 @@ export function ChangesScreen({
   analysis: DescriptiveChatAnalysis
   mode: ComparisonMode
   onModeChange: (mode: ComparisonMode) => void
+  selectedIndex: number | null
+  onSelect: (index: number) => void
 }) {
   const dynamics = analysis.relationshipDynamics
-  const comparison = mode === "recentPrior" ? dynamics.recentPrior : dynamics.earlyLate
+  const comparison = dynamics[mode]
+  const takeaway = analysis.narrative.takeaways.changes
+  const eligible = dynamics.adaptiveWindows.filter((window) => window.eligible).length
 
   return (
     <>
-      <TakeawayCard heading="Changes over time" takeaway={analysis.narrative.takeaways.changes} />
+      {dynamics.recentPrior.available || dynamics.earlyLate.available ? (
+        <>
+          <div className="read-meta-row">{takeaway.title}</div>
+          <h1 id={REPORT_HEADING_ID} tabIndex={-1} className="read-h1">Changes over time</h1>
+          <MeasureComparison dynamics={dynamics} selectedIndex={selectedIndex} onSelect={onSelect} />
+          <Disclosure summary="What ChatSense picked across all measures">
+            <TakeawayCard takeaway={takeaway} />
+          </Disclosure>
+        </>
+      ) : (
+        <TakeawayCard heading="Changes over time" takeaway={takeaway} />
+      )}
+      <h2 className="section-h2">All measures by period</h2>
+      <p className="section-lead">
+        {formatNumber(eligible)} of {formatNumber(dynamics.adaptiveWindows.length)} windows qualify.
+        Each covers up to {formatNumber(dynamics.windowSizeDays)} days and needs at least {formatNumber(MIN_WINDOW_MESSAGES)} messages
+        on {formatNumber(MIN_WINDOW_ACTIVE_DAYS)} or more active days. Early vs late uses the first two and last two eligible windows.
+        Recent vs prior compares the last two with each other.
+      </p>
 
       <div className="seg-group" role="group" aria-label="Comparison period">
         <button type="button" id="mode-earlyLate" className="seg-btn" aria-pressed={mode === "earlyLate"} onClick={() => onModeChange("earlyLate")}>
@@ -221,7 +249,7 @@ export function ChangesScreen({
         </button>
       </div>
 
-      <ComparisonBlock comparison={comparison} />
+      <ComparisonBlock comparison={comparison} windows={dynamics.adaptiveWindows} />
       <AdaptiveWindows analysis={analysis} />
       <ForecastingResearch research={research} onRequest={onRequestResearch} onCancel={onCancelResearch} importing={importing} />
 
