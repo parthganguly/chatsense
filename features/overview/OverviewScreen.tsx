@@ -18,6 +18,7 @@ import {
   primaryShift,
   type ReportClock,
 } from "./readModel"
+import { ScopeComparisonPreview } from "./ScopeComparisonPreview"
 import {
   calendarSpanDays,
   formatDate,
@@ -92,54 +93,58 @@ export function OverviewScreen({
 
   return (
     <>
-      <div className="boundary-bar">
-        <div id={REPORT_HEADING_ID} className="tnum" tabIndex={-1}>
-          <strong>{formatDateRange(overview.startedAt, overview.endedAt, { includeYear: true })}</strong>
-          <div>Active on {formatNumber(overview.activeDays)} of {formatNumber(spanDays)} {spanDays === 1 ? "day" : "days"}</div>
+      <div className="record-summary">
+        <div className="boundary-bar">
+          <div id={REPORT_HEADING_ID} className="tnum" tabIndex={-1}>
+            <strong>{formatDateRange(overview.startedAt, overview.endedAt, { includeYear: true })}</strong>
+            <div>Active on {formatNumber(overview.activeDays)} of {formatNumber(spanDays)} {spanDays === 1 ? "day" : "days"}</div>
+          </div>
+          {/* Give legacy WebViews a fresh accessibility node when the cutoff changes. */}
+          <button
+            key={stopDate}
+            type="button"
+            id="btn-boundary-stop"
+            className="boundary-stop"
+            onClick={() => onJump({ dest: "rhythm", targetId: DAILY_INSPECTOR_ID, triggerId: "btn-boundary-stop" })}
+          >
+            <span>File stops {stopDate}</span>
+            <span aria-hidden="true">→</span>
+          </button>
         </div>
-        {/* Give legacy WebViews a fresh accessibility node when the cutoff changes. */}
-        <button
-          key={stopDate}
-          type="button"
-          id="btn-boundary-stop"
-          className="boundary-stop"
-          onClick={() => onJump({ dest: "rhythm", targetId: DAILY_INSPECTOR_ID, triggerId: "btn-boundary-stop" })}
-        >
-          <span>File stops {stopDate}</span>
-          <span aria-hidden="true">→</span>
-        </button>
-      </div>
 
-      <nav aria-label="Explore this export" className="export-index tnum">
-        <button type="button" id="explore-people" onClick={() => onJump({ dest: "people", targetId: "people-shares", triggerId: "explore-people" })}>
-          <span>
-            <strong>{formatNumber(overview.messageCount)} {overview.messageCount === 1 ? "message" : "messages"} by person</strong>
-            <span className="sender-list">
-              {participants.length <= 4 ? participants.map((person) => (
-                <span key={person.sender}>
-                  <ParticipantMark tone={tones.get(person.sender) ?? null} className="inline" />
-                  <bdi>{person.sender}</bdi> {formatNumber(person.messageCount)}
-                </span>
-              )) : `${formatNumber(participants.length)} participants`}
+        <nav aria-label="Explore this export" className="export-index tnum">
+          <button type="button" id="explore-people" className="export-index-wide" onClick={() => onJump({ dest: "people", targetId: "people-shares", triggerId: "explore-people" })}>
+            <span>
+              <strong>{formatNumber(overview.messageCount)} {overview.messageCount === 1 ? "message" : "messages"} by person</strong>
+              <span className="sender-list">
+                {participants.length <= 4 ? participants.map((person) => (
+                  <span key={person.sender}>
+                    <ParticipantMark tone={tones.get(person.sender) ?? null} className="inline" />
+                    <bdi>{person.sender}</bdi> {formatNumber(person.messageCount)}
+                  </span>
+                )) : `${formatNumber(participants.length)} participants`}
+              </span>
             </span>
-          </span>
-          <span aria-hidden="true">→</span>
-        </button>
-        <button type="button" id="explore-changes" onClick={() => onJump({ dest: "changes", targetId: REPORT_HEADING_ID, triggerId: "explore-changes", mode })}>
-          <span>
-            <strong>Compare periods</strong>
-            {formatNumber(eligible.length)} of {formatNumber(adaptiveWindows.length)} {adaptiveWindows.length === 1 ? "window" : "windows"} eligible
-          </span>
-          <span aria-hidden="true">→</span>
-        </button>
-        <button type="button" id="explore-pauses" onClick={() => onJump({ dest: "rhythm", targetId: "recorded-pauses", triggerId: "explore-pauses" })}>
-          <span>
-            <strong>Pauses and restarts</strong>
-            {formatNumber(pauseSummary.longPauseCount)} completed {pauseSummary.longPauseCount === 1 ? "pause" : "pauses"} of 24h or more
-          </span>
-          <span aria-hidden="true">→</span>
-        </button>
-      </nav>
+            <span aria-hidden="true">→</span>
+          </button>
+          <div className="export-index-pair">
+            <button type="button" id="explore-changes" onClick={() => onJump({ dest: "changes", targetId: REPORT_HEADING_ID, triggerId: "explore-changes", mode })}>
+              <span>
+                <strong>Compare periods</strong>
+                {formatNumber(eligible.length)} of {formatNumber(adaptiveWindows.length)} {adaptiveWindows.length === 1 ? "window" : "windows"} eligible
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <button type="button" id="explore-pauses" onClick={() => onJump({ dest: "rhythm", targetId: "recorded-pauses", triggerId: "explore-pauses" })}>
+              <span>
+                <strong>Pauses and restarts</strong>
+                {formatNumber(pauseSummary.longPauseCount)} completed {pauseSummary.longPauseCount === 1 ? "pause" : "pauses"} (24h+)
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </nav>
+      </div>
       {isGroup && read.state !== "insufficient_evidence" ? (
         <Caveat warn>
           <p>
@@ -149,25 +154,29 @@ export function OverviewScreen({
         </Caveat>
       ) : null}
 
-      <RelationshipReadCard
-        read={read}
-        stateTag={`Selected by ChatSense · ${stateTagFor(read, elapsedTimeRead)}`}
-        figure={figure}
-        evidence={evidence}
-        withheld={withheld.length ? (
-          <button
-            type="button"
-            id="see-withheld"
-            className="withheld-link"
-            onClick={() => onJump({ dest: "changes", targetId: CHANGES_NOT_COMPARED_ID, triggerId: "see-withheld", mode })}
-          >
-            {comparison.label} · {formatNumber(withheld.length)} of {formatNumber(comparison.changes.length)} measures couldn’t be compared →
-          </button>
-        ) : null}
-        onOpenEvidence={(section: ReportTab) =>
-          onJump({ dest: section, targetId: section === "overview" ? OVERVIEW_TOTALS_ID : REPORT_HEADING_ID, triggerId: "btn-read-details", mode: section === "changes" ? mode : undefined })
-        }
-      />
+      <ScopeComparisonPreview analysis={analysis} read={read} tones={tones} onJump={onJump} />
+
+      <div className="overview-read">
+        <RelationshipReadCard
+          read={read}
+          stateTag={`Selected by ChatSense · ${stateTagFor(read, elapsedTimeRead)}`}
+          figure={figure}
+          evidence={evidence}
+          withheld={withheld.length ? (
+            <button
+              type="button"
+              id="see-withheld"
+              className="withheld-link"
+              onClick={() => onJump({ dest: "changes", targetId: CHANGES_NOT_COMPARED_ID, triggerId: "see-withheld", mode })}
+            >
+              {comparison.label} · {formatNumber(withheld.length)} of {formatNumber(comparison.changes.length)} measures couldn’t be compared →
+            </button>
+          ) : null}
+          onOpenEvidence={(section: ReportTab) =>
+            onJump({ dest: section, targetId: section === "overview" ? OVERVIEW_TOTALS_ID : REPORT_HEADING_ID, triggerId: "btn-read-details", mode: section === "changes" ? mode : undefined })
+          }
+        />
+      </div>
 
       <section aria-labelledby={OVERVIEW_TOTALS_ID} className="totals-section">
         <h2 id={OVERVIEW_TOTALS_ID} className="section-h2" tabIndex={-1}>

@@ -2,7 +2,7 @@ import type { AdaptiveWindow, DynamicsComparison, MetricChange, RelationshipDyna
 import { NARRATIVE_TAKEAWAY_SAFETY_LINE } from "@chatsense/core"
 import { primaryShift } from "@/features/overview/readModel"
 import { formatChangeDirection, formatMetricValue } from "@/utils/formatting"
-import { includedDates, matchesMeasure, sampleNote, sampleText } from "./comparisonPresentation"
+import { includedDates, matchesMeasure, measureChoices, notableRuleNote, sampleNote, sampleText } from "./comparisonPresentation"
 
 function PeriodPair({
   comparison,
@@ -17,8 +17,11 @@ function PeriodPair({
   if (!comparison.available || !row) {
     return (
       <div className="period-pair">
-        <strong>{comparison.label} unavailable</strong>
-        <div>{comparison.unavailableReason ?? "This measure isn’t available for these periods."}</div>
+        <div className="period-pair-title">
+          <strong>{comparison.label}</strong>
+          <span>Unavailable</span>
+        </div>
+        <div className="period-rule-note">{comparison.unavailableReason ?? "This measure isn’t available for these periods."}</div>
       </div>
     )
   }
@@ -46,7 +49,8 @@ function PeriodPair({
           </div>
         )
       })}
-      {!supported ? <div className="period-base">Not compared. {sampleNote(row)}</div> : null}
+      {!supported ? <div className="period-rule-note">Not compared. {sampleNote(row)}</div> : null}
+      {supported && !row.notable ? <div className="period-rule-note">{notableRuleNote(row.metric)}</div> : null}
     </div>
   )
 }
@@ -66,27 +70,33 @@ export function MeasureComparison({
   onSelect: (index: number) => void
 }) {
   const { earlyLate, recentPrior, adaptiveWindows } = dynamics
-  const choices = earlyLate.available ? earlyLate.changes : recentPrior.changes
+  const choices = measureChoices(dynamics)
   const lead = primaryShift(dynamics)?.rows[0]
   const initial = lead ? choices.findIndex((item) => matchesMeasure(item, lead)) : 0
-  const index = selectedIndex ?? Math.max(0, initial)
+  const index = selectedIndex !== null && selectedIndex >= 0 && selectedIndex < choices.length ? selectedIndex : Math.max(0, initial)
   const selected = choices[index]
   if (!selected) return null
 
+  const scopeNote =
+    earlyLate.available && recentPrior.available
+      ? "Only eligible windows count. The last two windows appear in both comparisons; matching directions are not independent confirmation."
+      : "Only eligible windows count. Different date ranges can show different directions."
+
   return (
     <section className="measure-comparison" aria-label="Compare one measure">
-      <p>Only eligible windows count. Different date ranges can show different directions.</p>
-      <label htmlFor="compare-measure">Choose a measure</label>
-      <select
-        id="compare-measure"
-        autoComplete="off"
-        value={index}
-        onChange={(event) => onSelect(Number(event.currentTarget.value))}
-      >
-        {choices.map((item, i) => (
-          <option key={i} value={i}>{item.sender ? `${item.sender} · ${item.label}` : item.label}</option>
-        ))}
-      </select>
+      <div className="measure-picker">
+        <label htmlFor="compare-measure">Choose a measure</label>
+        <select
+          id="compare-measure"
+          autoComplete="off"
+          value={index}
+          onChange={(event) => onSelect(Number(event.currentTarget.value))}
+        >
+          {choices.map((item, i) => (
+            <option key={i} value={i}>{item.sender ? `${item.sender} · ${item.label}` : item.label}</option>
+          ))}
+        </select>
+      </div>
       <div aria-live="polite" aria-atomic="true" className="measure-results tnum">
         <p className="measure-definition">
           {selected.sender && <strong><bdi>{selected.sender}</bdi> · </strong>}
@@ -97,6 +107,7 @@ export function MeasureComparison({
         <PeriodPair comparison={earlyLate} selected={selected} windows={adaptiveWindows} />
         <PeriodPair comparison={recentPrior} selected={selected} windows={adaptiveWindows} />
       </div>
+      <p className="measure-scope-note">{scopeNote}</p>
       <p className="takeaway-safety">{NARRATIVE_TAKEAWAY_SAFETY_LINE}</p>
     </section>
   )

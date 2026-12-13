@@ -17,6 +17,8 @@ export type EvidenceJump = {
   targetId: string
   triggerId: string
   mode?: ComparisonMode
+  /** Preselected index in Changes' measure menu; kept in React state only, never in history. */
+  measureIndex?: number
 }
 
 export const REPORT_HEADING_ID = "view-heading"

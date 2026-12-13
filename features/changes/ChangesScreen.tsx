@@ -222,8 +222,8 @@ export function ChangesScreen({
     <>
       {dynamics.recentPrior.available || dynamics.earlyLate.available ? (
         <>
-          <div className="read-meta-row">{takeaway.title}</div>
-          <h1 id={REPORT_HEADING_ID} tabIndex={-1} className="read-h1">Changes over time</h1>
+          <div className="read-meta-row changes-meta">{takeaway.title}</div>
+          <h1 id={REPORT_HEADING_ID} tabIndex={-1} className="read-h1 changes-h1">Changes over time</h1>
           <MeasureComparison dynamics={dynamics} selectedIndex={selectedIndex} onSelect={onSelect} />
           <Disclosure summary="What ChatSense picked across all measures">
             <TakeawayCard takeaway={takeaway} />

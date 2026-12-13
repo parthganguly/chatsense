@@ -133,7 +133,8 @@ export default function ChatSenseApp() {
     if (tab !== view.dest) nav.go(tab)
   }
   const jump = (target: EvidenceJump) => {
-    if (target.triggerId === "btn-read-details" && target.dest === "changes") setSelectedMeasure(null)
+    if (typeof target.measureIndex === "number") setSelectedMeasure(target.measureIndex)
+    else if (target.triggerId === "btn-read-details" && target.dest === "changes") setSelectedMeasure(null)
     nav.go(target.dest, { targetId: target.targetId, triggerId: target.triggerId, mode: target.mode })
   }
   const goForecast = () => nav.go("changes", { targetId: FORECASTING_ID })

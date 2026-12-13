@@ -334,7 +334,7 @@ bdi {
   width: 100%;
   max-width: 44rem;
   margin: 0 auto;
-  padding: 18px max(16px, var(--safe-right)) max(44px, calc(var(--safe-bottom) + 28px)) max(16px, var(--safe-left));
+  padding: 12px max(16px, var(--safe-right)) max(44px, calc(var(--safe-bottom) + 28px)) max(16px, var(--safe-left));
 }
 
 @media (min-width: 880px) {
@@ -477,6 +477,7 @@ bdi {
   .btn-pill:hover:not(:disabled),
   .btn-paper:hover:not(:disabled),
   .export-index button:hover,
+  .scope-preview-row:hover,
   .rail-link:hover:not(:disabled),
   .chap-btn:hover:not([aria-selected="true"]) {
     border-color: var(--rule-strong);
@@ -772,15 +773,23 @@ details.fold[open] > summary::after {
    Report Sections, Boundary Strip, Authoritative Read
    ========================================================================== */
 
+.record-summary {
+  margin-bottom: 12px;
+}
+
 .boundary-bar {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 6px 12px;
   font-size: 0.8125rem;
+  line-height: 1.35;
   color: var(--muted);
-  margin-bottom: 10px;
+  margin-bottom: 6px;
+}
+
+.boundary-bar > div {
+  margin: 0 10px 4px 0;
 }
 
 .boundary-bar strong {
@@ -791,8 +800,8 @@ details.fold[open] > summary::after {
 .boundary-stop {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
   padding: 3px 10px;
+  margin-bottom: 4px;
   border-radius: var(--radius-pill);
   background: var(--paper);
   border: 1px solid var(--rule);
@@ -801,12 +810,16 @@ details.fold[open] > summary::after {
   min-height: 44px;
 }
 
+.boundary-stop > span:last-child {
+  margin-left: 6px;
+}
+
 .chapter-bar {
   display: flex;
   flex-wrap: wrap;
   /* Flex gap is absent in Android 11's stock WebView. */
-  margin: -3px -3px 10px;
-  padding-bottom: 7px;
+  margin: -3px -3px 8px;
+  padding-bottom: 6px;
   border-bottom: 1px solid var(--rule);
 }
 
@@ -1004,9 +1017,8 @@ details.fold[open] > summary::after {
 .ev-mark.shape-sq { border-radius: 2px; }
 .ev-mark.shape-dia { border-radius: 1px; transform: rotate(45deg); }
 
-/* An index of the recorded activity, before the automatic reading. */
+/* Compact record index ahead of the symmetric preview and automatic reading. */
 .export-index {
-  margin-bottom: 1.25rem;
   border: 1px solid var(--rule);
   border-radius: var(--radius-md);
   background: var(--paper);
@@ -1019,18 +1031,226 @@ details.fold[open] > summary::after {
   align-items: center;
   min-height: 44px;
   width: 100%;
-  padding: 9px 14px;
-  font-size: 0.875rem;
-  line-height: 1.45;
+  padding: 6px 12px;
+  font-size: 0.8125rem;
+  line-height: 1.35;
   color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 
-.export-index button + button { border-top: 1px solid var(--rule); }
-.export-index button > span:last-child { font-size: 1.125rem; color: var(--accent); }
-.export-index strong { color: var(--ink); display: block; font-size: 0.9375rem; }
+.export-index button > span:last-child {
+  font-size: 1rem;
+  color: var(--accent);
+  margin-left: 6px;
+}
+
+.export-index strong {
+  color: var(--ink);
+  display: block;
+  font-size: 0.875rem;
+}
+
+.export-index-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  border-top: 1px solid var(--rule);
+}
+
+.export-index-pair > button + button {
+  border-left: 1px solid var(--rule);
+}
+
 .sender-list { display: flex; flex-wrap: wrap; }
-.sender-list > span { min-width: 0; margin-right: 0.875rem; }
+.sender-list > span { min-width: 0; margin-right: 0.75rem; }
+
+/* Symmetric two-scope comparison ahead of the automatic pattern-change read. */
+.scope-preview {
+  margin-bottom: 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+}
+
+.scope-preview-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 9px 10px 5px;
+}
+
+.scope-preview-title {
+  font-family: var(--serif);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 0 10px 2px 0;
+  color: var(--ink);
+}
+
+.scope-preview-tag {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.scope-preview-head,
+.scope-preview-row {
+  display: grid;
+  grid-template-columns: minmax(3.75rem, 0.65fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 6px;
+  padding: 0 10px;
+}
+
+.scope-preview-head {
+  padding-top: 2px;
+  padding-bottom: 5px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.scope-preview-row {
+  width: 100%;
+  min-height: 48px;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  border-top: 1px solid var(--rule);
+  text-align: left;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.scope-row-name {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 0;
+}
+
+.scope-cell {
+  display: block;
+  min-width: 0;
+}
+
+.scope-cell-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.scope-val {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.scope-val-muted {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.scope-meta {
+  display: block;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+.scope-row-arrow {
+  font-size: 1rem;
+  color: var(--accent);
+}
+
+.scope-preview-note {
+  margin: 0;
+  padding: 7px 10px 9px;
+  border-top: 1px solid var(--rule);
+  border-bottom-left-radius: calc(var(--radius-md) - 1px);
+  border-bottom-right-radius: calc(var(--radius-md) - 1px);
+  background: var(--bg);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* Subordinate the automatic read slightly so symmetric evidence leads calmly. */
+.overview-read {
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.overview-read .read-h1 {
+  font-size: clamp(1.3125rem, 4.3vw, 1.625rem);
+  margin-bottom: 8px;
+}
+
+.overview-read .read-summary {
+  font-size: 0.9375rem;
+  margin-bottom: 12px;
+}
+
+.overview-read .caveat-block {
+  margin: 10px 0 14px;
+}
+
+/* Reflow cleanly on narrow screens and at 200% browser text scaling. */
+@media (max-width: 19rem) {
+  .export-index-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .export-index-pair > button + button {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  .scope-preview-head {
+    display: none;
+  }
+
+  .scope-preview-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 6px;
+  }
+
+  .scope-row-name {
+    grid-column: 1;
+  }
+
+  .scope-row-arrow {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .scope-cell {
+    grid-column: 1 / -1;
+  }
+
+  .scope-cell-label {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+}
+
 .withheld-link {
   min-height: 44px;
   width: 100%;
@@ -1042,19 +1262,38 @@ details.fold[open] > summary::after {
 }
 
 /* The two scopes always describe the same person and measure. */
+.changes-meta {
+  margin-bottom: 4px;
+}
+
+.changes-h1 {
+  font-size: clamp(1.375rem, 4.4vw, 1.75rem);
+  margin-bottom: 8px;
+}
+
 .measure-comparison {
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 
-.measure-comparison label { display: block; font-weight: 600; }
+.measure-picker {
+  margin-bottom: 6px;
+}
+
+.measure-comparison label {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
 .measure-comparison select {
   width: 100%;
   min-height: 44px;
-  padding: 8px;
-  margin: 4px 0 8px;
+  padding: 6px 8px;
+  margin: 4px 0 0;
   font: inherit;
-  font-size: 1rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   color: var(--accent);
   background: var(--paper);
@@ -1062,13 +1301,19 @@ details.fold[open] > summary::after {
   border-radius: var(--radius-sm);
 }
 
-.measure-definition { color: var(--ink-2); }
+.measure-definition {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--ink-2);
+  margin: 0 0 8px;
+}
+
 .period-pair {
   background: var(--paper);
   border: 1px solid var(--rule);
   border-radius: var(--radius-md);
-  margin-bottom: 8px;
-  padding: 10px 12px;
+  margin-bottom: 6px;
+  padding: 8px 11px;
 }
 
 .period-pair-title, .period-measure {
@@ -1078,12 +1323,28 @@ details.fold[open] > summary::after {
   align-items: baseline;
 }
 
-.period-pair-title > strong, .period-measure > div { margin: 0 12px 2px 0; }
-.period-pair-title { color: var(--accent); font-weight: 600; }
-.period-measure { margin-top: 6px; border-top: 1px solid var(--rule); padding-top: 6px; }
+.period-pair-title > strong, .period-measure > div { margin: 0 12px 1px 0; }
+.period-pair-title { color: var(--accent); font-weight: 600; font-size: 0.875rem; }
+.period-measure { margin-top: 5px; border-top: 1px solid var(--rule); padding-top: 5px; }
 .period-measure > div { flex: 1 1 11rem; min-width: 0; }
-.period-measure strong { font-size: 1.125rem; }
-.period-base { color: var(--muted); font-size: 0.8125rem; }
+.period-dates { font-size: 0.8125rem; line-height: 1.3; }
+.period-measure strong { font-size: 1.0625rem; }
+.period-base { color: var(--muted); font-size: 0.75rem; line-height: 1.3; }
+.period-rule-note {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--rule);
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.measure-scope-note {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--muted);
+  margin: 6px 0 4px;
+}
 
 /* Legacy Android WebView lacks flex gap and otherwise runs names together. */
 .legend-flush > .legend-item { margin-right: 0.5rem; }
