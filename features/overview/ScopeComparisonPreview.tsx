@@ -84,17 +84,17 @@ export function ScopeComparisonPreview({
 
   const footnote =
     preview.earlyAvailable && preview.recentAvailable
-      ? `Late combines the two most recent eligible windows, which are compared on the right. Counts (n) are ${preview.unitPlural}. Open a row for dates.`
+      ? `Late includes both the prior and recent windows. Counts (n) are ${preview.unitPlural}. Open a row for dates.`
       : preview.recentAvailable
-        ? `Only the last two eligible windows qualify; early vs late needs ${formatNumber(EARLY_LATE_MIN_ELIGIBLE_WINDOWS)}. Counts (n) are ${preview.unitPlural}. Open a row for dates.`
-        : `Late combines the two most recent eligible windows; prior vs recent is unavailable. Counts (n) are ${preview.unitPlural}. Open a row for dates.`
+        ? `The recent comparison uses the last two eligible windows. Early vs late needs ${formatNumber(EARLY_LATE_MIN_ELIGIBLE_WINDOWS)}. Counts (n) are ${preview.unitPlural}. Open a row for dates.`
+        : `Late combines the two most recent eligible windows. Prior vs recent is unavailable. Counts (n) are ${preview.unitPlural}. Open a row for dates.`
 
   return (
     <section className="scope-preview tnum" aria-label={`${preview.metricLabel} across comparison scopes`}>
       <div className="scope-preview-top">
         <h2 className="scope-preview-title">{preview.metricLabel}</h2>
         <span className="scope-preview-tag">
-          {preview.earlyAvailable && preview.recentAvailable ? "Two date splits" : "One split available"}
+          {preview.earlyAvailable && preview.recentAvailable ? "ChatSense selection" : "One comparison"}
         </span>
       </div>
 
@@ -108,12 +108,6 @@ export function ScopeComparisonPreview({
       <div className="scope-preview-list">
         {preview.rows.map((row, index) => {
           const triggerId = `explore-pair-${index}`
-          const rowMode =
-            row.early?.notable && preview.earlyAvailable
-              ? "earlyLate"
-              : row.recent?.notable && preview.recentAvailable
-                ? "recentPrior"
-                : preview.defaultMode
           return (
             <button
               key={row.sender ?? "conversation"}
@@ -125,7 +119,8 @@ export function ScopeComparisonPreview({
                   dest: "changes",
                   targetId: REPORT_HEADING_ID,
                   triggerId,
-                  mode: rowMode,
+                  // Opening a person should not change the reader’s other period control.
+                  mode: preview.earlyAvailable ? undefined : "recentPrior",
                   measureIndex: row.measureIndex,
                 })
               }

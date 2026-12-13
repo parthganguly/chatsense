@@ -2,7 +2,8 @@ import type { AdaptiveWindow, DynamicsComparison, MetricChange, RelationshipDyna
 import { NARRATIVE_TAKEAWAY_SAFETY_LINE } from "@chatsense/core"
 import { primaryShift } from "@/features/overview/readModel"
 import { formatChangeDirection, formatMetricValue } from "@/utils/formatting"
-import { includedDates, matchesMeasure, measureChoices, notableRuleNote, sampleNote, sampleText } from "./comparisonPresentation"
+import { includedDates, matchesMeasure, measureChoices, sampleNote, sampleText } from "./comparisonPresentation"
+import { ComparisonRule } from "./ComparisonRule"
 
 function PeriodPair({
   comparison,
@@ -50,7 +51,6 @@ function PeriodPair({
         )
       })}
       {!supported ? <div className="period-rule-note">Not compared. {sampleNote(row)}</div> : null}
-      {supported && !row.notable ? <div className="period-rule-note">{notableRuleNote(row.metric)}</div> : null}
     </div>
   )
 }
@@ -79,8 +79,8 @@ export function MeasureComparison({
 
   const scopeNote =
     earlyLate.available && recentPrior.available
-      ? "Only eligible windows count. The last two windows appear in both comparisons; matching directions are not independent confirmation."
-      : "Only eligible windows count. Different date ranges can show different directions."
+      ? "Both comparisons use the last two eligible windows. They can’t independently confirm each other."
+      : "Only eligible windows count. The shorter comparison uses the last two."
 
   return (
     <section className="measure-comparison" aria-label="Compare one measure">
@@ -108,6 +108,7 @@ export function MeasureComparison({
         <PeriodPair comparison={recentPrior} selected={selected} windows={adaptiveWindows} />
       </div>
       <p className="measure-scope-note">{scopeNote}</p>
+      <ComparisonRule metric={selected.metric} />
       <p className="takeaway-safety">{NARRATIVE_TAKEAWAY_SAFETY_LINE}</p>
     </section>
   )

@@ -85,11 +85,8 @@ export type ScopeComparisonPreview = {
   metric: MetricKey
   metricLabel: string
   unitPlural: string
-  defaultMode: "earlyLate" | "recentPrior"
   earlyAvailable: boolean
   recentAvailable: boolean
-  earlyUnavailableReason: string | null
-  recentUnavailableReason: string | null
   rows: ScopePreviewRow[]
 }
 
@@ -150,11 +147,8 @@ export function buildScopeComparisonPreview(
     metric: lead.metric,
     metricLabel: lead.label,
     unitPlural: sampleUnitPlural(lead.metric),
-    defaultMode: shift.mode,
     earlyAvailable: earlyLate.available,
     recentAvailable: recentPrior.available,
-    earlyUnavailableReason: earlyLate.unavailableReason,
-    recentUnavailableReason: recentPrior.unavailableReason,
     rows,
   }
 }

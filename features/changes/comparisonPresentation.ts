@@ -4,13 +4,6 @@ import {
   MIN_RECONNECTIONS_PER_PERIOD,
   MIN_REPLY_LATENCY_PER_PARTICIPANT,
   MIN_THREAD_STARTS_PER_PERIOD,
-  NOTABLE_FOLLOW_UP_RATE_ABS_PCT,
-  NOTABLE_MESSAGES_PER_ACTIVE_DAY_RELATIVE_PCT,
-  NOTABLE_RECONNECTION_SHARE_ABS_PCT,
-  NOTABLE_REPLY_LATENCY_ABSOLUTE_MIN,
-  NOTABLE_REPLY_LATENCY_RELATIVE_MULTIPLIER,
-  NOTABLE_THREAD_START_SHARE_ABS_PCT,
-  NOTABLE_TURN_SHARE_ABS_PCT,
 } from "@chatsense/core/contract"
 import { formatDateRange, formatNumber } from "../../utils/formatting"
 
@@ -66,23 +59,6 @@ const minimums: Partial<Record<MetricKey, number>> = {
 export function sampleNote(change: MetricChange) {
   const minimum = minimums[change.metric]
   return minimum ? `At least ${formatNumber(minimum)} ${units[change.metric][1]} needed in each period.` : ""
-}
-
-export function notableRuleNote(metric: MetricKey): string {
-  switch (metric) {
-    case "median_reply_minutes":
-      return `Below notable rule: needs positive medians with at least a ${formatNumber(NOTABLE_REPLY_LATENCY_RELATIVE_MULTIPLIER)}× ratio and ${formatNumber(NOTABLE_REPLY_LATENCY_ABSOLUTE_MIN)}-minute difference. Not proof of stability.`
-    case "messages_per_active_day":
-      return `Below notable rule: needs a non-zero earlier rate and at least a ${formatNumber(NOTABLE_MESSAGES_PER_ACTIVE_DAY_RELATIVE_PCT)}% change. Not proof of stability.`
-    case "turn_share":
-      return `Below notable rule: needs at least a ${formatNumber(NOTABLE_TURN_SHARE_ABS_PCT)} percentage-point shift. Not proof of stability.`
-    case "thread_start_share":
-      return `Below notable rule: needs at least a ${formatNumber(NOTABLE_THREAD_START_SHARE_ABS_PCT)} percentage-point shift. Not proof of stability.`
-    case "reconnection_share":
-      return `Below notable rule: needs at least a ${formatNumber(NOTABLE_RECONNECTION_SHARE_ABS_PCT)} percentage-point shift. Not proof of stability.`
-    case "follow_up_rate":
-      return `Below notable rule: needs at least a ${formatNumber(NOTABLE_FOLLOW_UP_RATE_ABS_PCT)} percentage-point shift. Not proof of stability.`
-  }
 }
 
 export function sampleText(metric: MetricKey, size: number, period: ComparisonPeriod) {
