@@ -58,6 +58,17 @@ export default function ChatSenseApp() {
     })
   }, [importFromSource, setError])
 
+  // A replacement can start while the reader is several screens down.
+  // Wait for the section sheet to restore its scroll position before focusing.
+  useEffect(() => {
+    if (nav.view.sheet || (!error && !isLoading)) return
+    const action = document.querySelector<HTMLButtonElement>(
+      error ? ".error-banner-head button" : ".status-card button",
+    )
+    action?.focus({ preventScroll: true })
+    action?.scrollIntoView({ block: "center" })
+  }, [error, isLoading, nav.view.sheet])
+
   const openPicker = () => fileInputRef.current?.click()
   const fileInput = (
     <input
@@ -153,6 +164,7 @@ export default function ChatSenseApp() {
           activeTab={view.dest}
           onSelect={selectTab}
           onForecast={goForecast}
+          onReplace={openPicker}
           onClear={clearChat}
         />
 
@@ -244,6 +256,7 @@ export default function ChatSenseApp() {
         activeTab={view.dest}
         onSelect={selectTab}
         onForecast={goForecast}
+        onReplace={openPicker}
         onClear={clearChat}
       />
       <div className="sr-only" aria-live="polite" aria-atomic="true">

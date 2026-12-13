@@ -8,39 +8,40 @@
  * relationship-status claims.
  */
 
-export const ONBOARDING_PROMISE = "See observable communication patterns from a WhatsApp export."
+export const ONBOARDING_PROMISE = "Explore a WhatsApp export"
 
 export const ONBOARDING_LEAD =
-  "Open a WhatsApp export on your device to inspect reply pace, restarts, pauses, and where the record runs out."
+  "See counts by person, find pauses of a day or more and compare different periods."
 
 export const ONBOARDING_WHAT_YOU_SEE = {
   title: "What you'll see",
   intro:
-    "ChatSense turns a WhatsApp export into a local pattern read: what changed, who restarted contact, and what timing patterns show up.",
+    "The report covers only the messages in the file.",
   bullets: [
-    "Who kept contact alive after quiet periods",
-    "Rhythm, pauses, and the longest silences",
+    "Who sent the first message after a pause",
+    "Dates and gaps between messages",
     "Changes between earlier and later periods",
     "Reply timing patterns for each person",
-    "Evidence-backed takeaways on every view",
+    "Counts and dates behind each comparison",
   ],
 } as const
 
 export const ONBOARDING_CANNOT_TELL = {
   title: "What this cannot tell you",
   lines: [
-    "It shows patterns, not reasons. ChatSense reads timing, senders, and volume; it never reads minds or message meaning.",
-    "It does not prove love, rejection, motive, attraction, attachment, personality, mental health, compatibility, or relationship status.",
+    "It shows patterns, not reasons. ChatSense uses timestamps, senders and counts of messages and words. It never reads minds or interprets message meaning.",
+    "The file cannot tell you what happened after its last message.",
     "It does not suggest what to send, and it does not predict whether or when anyone replies.",
   ],
 } as const
 
 export const ONBOARDING_PRIVACY = {
   title: "Private by design",
+  summary: "Runs offline on this device.",
+  permission: "Import only chats you have permission to analyze.",
   lines: [
     "Analysis runs locally inside the app. There is no upload, no account, no server, and no tracking.",
-    "The export stays on your device for this session only; closing the app clears the analysis.",
-    "Only import chats you have permission to analyze.",
+    "Clear removes the report from this session. Your original file stays where you saved it.",
   ],
 } as const
 
@@ -51,12 +52,12 @@ export const ONBOARDING_EXPORT_STEPS = {
     "Tap the menu (or More)",
     "Choose Export chat",
     "Pick Without media",
-    "Select the exported .txt (or ZIP) file in ChatSense",
+    "Save the .txt or ZIP file, then choose it here. On Android, you can also share it directly to ChatSense.",
   ],
-  note: "Without media is recommended; ChatSense only reads the text export, so large media exports are not needed. On Android, you can also share an export directly to ChatSense from WhatsApp.",
+  note: "ChatSense only needs the text file. Photos, audio and videos are unnecessary.",
 } as const
 
 export const ONBOARDING_DEMO = {
   button: "Try demo export",
-  note: "Loads a committed synthetic example conversation through the same local pipeline. No real chat data.",
+  note: "Synthetic chat",
 } as const

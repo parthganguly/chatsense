@@ -37,6 +37,8 @@ function onboardingStrings(): string[] {
     ONBOARDING_CANNOT_TELL.title,
     ...ONBOARDING_CANNOT_TELL.lines,
     ONBOARDING_PRIVACY.title,
+    ONBOARDING_PRIVACY.summary,
+    ONBOARDING_PRIVACY.permission,
     ...ONBOARDING_PRIVACY.lines,
     ONBOARDING_EXPORT_STEPS.title,
     ...ONBOARDING_EXPORT_STEPS.steps,
@@ -48,13 +50,14 @@ function onboardingStrings(): string[] {
 
 function testOnboardingSectionsExist() {
   // The six things a new user must understand before importing.
-  assert.match(ONBOARDING_WHAT_YOU_SEE.intro, /local pattern read/i)
+  assert.match(ONBOARDING_WHAT_YOU_SEE.intro, /only the messages in the file/i)
   assert.equal(ONBOARDING_WHAT_YOU_SEE.bullets.length >= 4, true)
   assert.match(ONBOARDING_CANNOT_TELL.lines.join(" "), /patterns, not reasons/i)
   assert.match(ONBOARDING_CANNOT_TELL.lines.join(" "), /never reads minds/i)
   assert.match(ONBOARDING_PRIVACY.lines.join(" "), /locally inside the app/i)
   assert.match(ONBOARDING_PRIVACY.lines.join(" "), /no upload, no account, no server, and no tracking/i)
-  assert.match(ONBOARDING_PRIVACY.lines.join(" "), /permission to analyze/i)
+  assert.match(ONBOARDING_PRIVACY.summary, /offline on this device/i)
+  assert.match(ONBOARDING_PRIVACY.permission, /permission to analyze/i)
   assert.equal(ONBOARDING_EXPORT_STEPS.steps.length, 5)
   assert.match(ONBOARDING_EXPORT_STEPS.steps.join(" "), /Export chat/)
   assert.match(ONBOARDING_EXPORT_STEPS.steps.join(" "), /Without media/)

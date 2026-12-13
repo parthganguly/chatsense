@@ -57,6 +57,10 @@ export function ImportScreen({
         </h1>
         <p className="lead">{ONBOARDING_LEAD}</p>
 
+        <p className="import-privacy">
+          <strong>{ONBOARDING_PRIVACY.summary}</strong> {ONBOARDING_PRIVACY.permission}
+        </p>
+
         <section aria-label="Import actions">
           {isLoading ? (
             <div className="status-card" role="status">
@@ -99,18 +103,31 @@ export function ImportScreen({
             ) : null}
           </div>
 
-          <div className="action-stack">
-            <button type="button" className="btn-ink" disabled={isLoading} onClick={onChooseFile}>
-              <span>Choose WhatsApp export</span>
-              <small>ZIP or TXT</small>
-            </button>
-            <button type="button" className="btn-paper" disabled={isLoading} onClick={onDemoImport}>
-              <span>{ONBOARDING_DEMO.button}</span>
-              <small>Committed synthetic example</small>
-            </button>
-          </div>
-          <p className="demo-note">{ONBOARDING_DEMO.note}</p>
+          {!error && !isLoading ? (
+            <div className="action-stack">
+              <button type="button" className="btn-ink" onClick={onChooseFile}>
+                <span>Choose WhatsApp export</span>
+                <small>ZIP or TXT</small>
+              </button>
+              <button type="button" className="btn-paper" onClick={onDemoImport}>
+                <span>{ONBOARDING_DEMO.button}</span>
+                <small>{ONBOARDING_DEMO.note}</small>
+              </button>
+            </div>
+          ) : null}
         </section>
+
+        <details className="fold">
+          <summary>{ONBOARDING_EXPORT_STEPS.title}</summary>
+          <div className="fold-body">
+            <ol className="steps-ol">
+              {ONBOARDING_EXPORT_STEPS.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+            <p className="folio-sub">{ONBOARDING_EXPORT_STEPS.note}</p>
+          </div>
+        </details>
 
         <dl className="colophon">
           <div className="col-row">
@@ -141,20 +158,6 @@ export function ImportScreen({
             </dd>
           </div>
         </dl>
-
-        <details className="fold">
-          <summary>{ONBOARDING_EXPORT_STEPS.title}</summary>
-          <div className="fold-body">
-            <ol className="steps-ol">
-              {ONBOARDING_EXPORT_STEPS.steps.map((step) => (
-                <li key={step}>{step}</li>
-              ))}
-            </ol>
-            <p className="folio-sub">{ONBOARDING_EXPORT_STEPS.note}</p>
-          </div>
-        </details>
-
-        <p className="import-footer folio-sub">No upload. No account. Patterns are observations, not proof of intent.</p>
       </main>
     </div>
   )

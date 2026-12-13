@@ -22,6 +22,7 @@ export function DesktopRail({
   activeTab,
   onSelect,
   onForecast,
+  onReplace,
   onClear,
 }: {
   sourceName: string
@@ -31,6 +32,7 @@ export function DesktopRail({
   activeTab: ReportTab
   onSelect: (tab: ReportTab) => void
   onForecast: () => void
+  onReplace: () => void
   onClear: () => void
 }) {
   return (
@@ -56,6 +58,9 @@ export function DesktopRail({
         </button>
       </nav>
       <div className="rail-footer">
+        <button type="button" className="btn-pill open-export" onClick={onReplace}>
+          Replace export
+        </button>
         <button type="button" className="btn-pill rail-clear" aria-label="Clear chat and return to import" onClick={onClear}>
           Clear chat
         </button>

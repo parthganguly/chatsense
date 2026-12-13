@@ -244,6 +244,7 @@ bdi {
 }
 
 .import-shell {
+  overflow-wrap: anywhere;
   width: 100%;
   max-width: 38rem;
   margin: 0 auto;
@@ -551,16 +552,20 @@ bdi {
   margin-bottom: 18px;
 }
 
-.demo-note {
-  font-size: 0.8125rem;
-  color: var(--muted);
-  margin: -4px 0 12px;
+.import-shell .lead { margin-bottom: 12px; }
+.import-privacy {
+  font-size: 0.875rem;
+  color: var(--ink-2);
+  margin-bottom: 20px;
 }
+.import-privacy strong { color: var(--p0); }
+.import-shell .fold summary { color: var(--accent); }
+.import-shell .btn-pill, .import-shell .btn-pill-ink { white-space: normal; }
 
 .colophon {
   border-top: 1px solid var(--rule);
   padding-top: 18px;
-  margin-top: 22px;
+  margin-top: 6px;
   display: grid;
   gap: 14px;
 }
@@ -1545,6 +1550,7 @@ details.fold[open] > summary::after {
 }
 
 .modal-sheet {
+  max-height: 88vh;
   width: 100%;
   max-width: 32rem;
   max-height: 88dvh;
@@ -1743,9 +1749,10 @@ details.fold[open] > summary::after {
 .status-actions { margin-top: 12px; }
 .loading-row .btn-pill { margin-left: auto; }
 .kept-note { color: inherit; opacity: 0.88; }
-.import-footer { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.open-export { width: 100%; white-space: normal; }
+.sheet-footer .open-export { margin-bottom: 10px; }
 .rail-sub { font-size: 0.8125rem; font-weight: 500; }
 .rail-clear { width: 100%; }
 .sheet-footer { border-top: 1px solid var(--rule); padding-top: 14px; }
-.sheet-clear { width: 100%; }
+.sheet-clear { width: 100%; white-space: normal; }
 .read-meta-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
