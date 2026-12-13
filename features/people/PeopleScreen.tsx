@@ -8,6 +8,7 @@ import { formatDecimal, formatFollowUpFrequency, formatMinutes, formatNumber, fo
 
 /** Counted sender switches (previous sender to next sender): approximate in groups. */
 function ReplyEdges({ analysis, tones }: { analysis: DescriptiveChatAnalysis; tones: ToneMap }) {
+  // Core edges point from responder to previous sender. Display chronology.
   const edges = [...analysis.replyEdges].sort((left, right) => right.count - left.count)
   if (!edges.length) return null
   const isGroup = analysis.participants.length > 2
@@ -21,25 +22,25 @@ function ReplyEdges({ analysis, tones }: { analysis: DescriptiveChatAnalysis; to
           : "Counts consecutive sender switches observed in this export (previous sender → next sender)."}
       </p>
       <div className="folio-card">
-        {edges.map((edge, index) => (
+        {edges.map(({ from: next, to: previous, count }, index) => (
           <FolioRow
-            key={`${edge.from}→${edge.to}`}
+            key={JSON.stringify([previous, next])}
             main={
               <>
-                <ParticipantMark tone={toneFor(tones, edge.from, 0)} className="inline" />
+                <ParticipantMark tone={toneFor(tones, previous, 0)} className="inline" />
                 <strong>
-                  <bdi>{edge.from}</bdi>
+                  <bdi>{previous}</bdi>
                 </strong>
                 <span className="muted"> → </span>
-                <ParticipantMark tone={toneFor(tones, edge.to, index + 1)} className="inline" />
+                <ParticipantMark tone={toneFor(tones, next, index + 1)} className="inline" />
                 <strong>
-                  <bdi>{edge.to}</bdi>
+                  <bdi>{next}</bdi>
                 </strong>
               </>
             }
             value={
               <>
-                {formatNumber(edge.count)} <span className="muted weak">({total > 0 ? Math.round((edge.count / total) * 100) : 0}%)</span>
+                {formatNumber(count)} of {formatNumber(total)} <span className="muted weak">({total > 0 ? Math.round((count / total) * 100) : 0}%)</span>
               </>
             }
           />
@@ -71,6 +72,8 @@ export function PeopleScreen({ analysis }: { analysis: DescriptiveChatAnalysis }
       ) : null}
 
       <FigureBox
+        id="people-shares"
+        tabIndex={-1}
         title="Who contributes"
         range={`${formatNumber(participants.length)} ${participants.length === 1 ? "person" : "people"}`}
         after={null}
@@ -121,7 +124,7 @@ export function PeopleScreen({ analysis }: { analysis: DescriptiveChatAnalysis }
             />
             <FolioRow
               main="Conversation thread starts"
-              value={`${formatNumber(summary?.threadStarts ?? participant.initiationCount)} (${formatPercent(summary?.threadStartShare)})`}
+              value={`${formatNumber(summary?.threadStarts ?? participant.initiationCount)} of ${formatNumber(analysis.threadCount)} (${formatPercent(summary?.threadStartShare)})`}
             />
             <FolioRow
               main="Median observed reply"
@@ -145,7 +148,9 @@ export function PeopleScreen({ analysis }: { analysis: DescriptiveChatAnalysis }
             />
             <FolioRow
               main="Observed restarts after 24h+ pauses"
-              value={`${formatNumber(summary?.reconnectionCount)} (${formatPercent(summary?.reconnectionShare)})`}
+              value={analysis.relationshipDynamics.pauseSummary.longPauseCount
+                ? `${formatNumber(summary?.reconnectionCount)} of ${formatNumber(analysis.relationshipDynamics.pauseSummary.longPauseCount)} (${formatPercent(summary?.reconnectionShare)})`
+                : "No 24h+ pauses"}
             />
           </article>
         )

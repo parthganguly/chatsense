@@ -16,7 +16,8 @@ function readOf(id: string): RelationshipRead {
     return {
       ...archived,
       evidence: [
-        ...archived.evidence.slice(0, 2),
+        "1 day of messages with 0 eligible comparison windows — early vs late needs 4.",
+        archived.evidence[1],
         "0 completed day-plus quiet stretches. Comparing elapsed time with completed pauses needs at least 5 such pauses.",
       ],
     }

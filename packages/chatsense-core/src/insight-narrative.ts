@@ -967,8 +967,10 @@ function changesTakeaway(
     return takeaway(title, {
       oneLineRead: changeOneLine(primary),
       whatThisMeans: secondary
-        ? "The same kind of shift appeared in both the longer comparison and the most recent one."
-        : "The latest period looks different from the earlier pattern in this export.",
+        ? "The latest two eligible windows are compared here. The longer comparison can highlight a different person, measure or direction."
+        : recentChange
+          ? "This compares the last two eligible windows."
+          : "This compares the first two eligible windows with the last two.",
       whyItLooksThatWay: bullets,
       confidence: earlyChange && recentChange ? "strong" : "moderate",
       tone: "changed",

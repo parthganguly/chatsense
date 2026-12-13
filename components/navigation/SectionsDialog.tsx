@@ -14,6 +14,7 @@ export function SectionsDialog({
   activeTab,
   onSelect,
   onForecast,
+  onReplace,
   onClear,
 }: {
   open: boolean
@@ -21,6 +22,7 @@ export function SectionsDialog({
   activeTab: ReportTab
   onSelect: (tab: ReportTab) => void
   onForecast: () => void
+  onReplace: () => void
   onClear: () => void
 }) {
   const opener = useRef<HTMLElement | null>(null)
@@ -74,6 +76,13 @@ export function SectionsDialog({
             </div>
           </div>
           <div className="sheet-footer">
+            <button type="button" className="btn-pill open-export" onClick={() => {
+              // Keep the picker inside the activation gesture, including in WebView.
+              onOpenChange(false)
+              onReplace()
+            }}>
+              Replace export
+            </button>
             <button type="button" className="btn-pill sheet-clear" onClick={() => choose(onClear)}>
               Clear chat and return to import
             </button>

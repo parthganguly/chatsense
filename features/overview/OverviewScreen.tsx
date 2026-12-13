@@ -1,7 +1,7 @@
 import { type DescriptiveChatAnalysis, type RelationshipRead } from "@chatsense/core"
-import { Caveat, Disclosure, FolioCard, FolioRow, StatGrid, StatTile, Badge } from "@/components/analytics/folio"
+import { Caveat, Disclosure, FolioCard, FolioRow, StatGrid, StatTile } from "@/components/analytics/folio"
 import { NarrativeFindingRow } from "@/components/analytics/NarrativeFindingRow"
-import { buildToneMap, matchSentenceTone } from "@/components/analytics/participants"
+import { buildToneMap, matchSentenceTone, ParticipantMark } from "@/components/analytics/participants"
 import { RelationshipReadCard } from "@/components/analytics/RelationshipReadCard"
 import { TakeawayCard } from "@/components/analytics/TakeawayCard"
 import { CarriedContactFigure, CompletedPauseFigure, CutoffElapsedFigure, PeriodShiftFigure } from "@/components/charts/ReadFigures"
@@ -18,11 +18,11 @@ import {
   primaryShift,
   type ReportClock,
 } from "./readModel"
+import { ScopeComparisonPreview } from "./ScopeComparisonPreview"
 import {
   calendarSpanDays,
   formatDate,
   formatDateRange,
-  formatMetricValue,
   formatMinutes,
   formatNumber,
   formatPercent,
@@ -45,114 +45,6 @@ function stateTagFor(read: RelationshipRead, elapsedTimeRead: boolean): string {
   }
 }
 
-function questionTitle(metric: string): string {
-  switch (metric) {
-    case "median_reply_minutes":
-      return "Did reply timing change?"
-    case "messages_per_active_day":
-      return "Did daily message volume change?"
-    case "turn_share":
-      return "Did conversation turn balance change?"
-    case "thread_start_share":
-      return "Did who starts threads change?"
-    case "reconnection_share":
-      return "Did who restarts after pauses change?"
-    case "follow_up_rate":
-      return "Did follow-up pacing change?"
-    default:
-      return "What measurably changed?"
-  }
-}
-
-/**
- * Two questions on the first screen, with equal weight: what the data supports,
- * and what was examined but could not be compared.
- */
-function PairedQuestions({ read, analysis, onJump }: { read: RelationshipRead; analysis: DescriptiveChatAnalysis; onJump: (jump: EvidenceJump) => void }) {
-  if (read.state === "insufficient_evidence") return null
-  const earlyLate = analysis.relationshipDynamics.earlyLate.changes
-  const uncomparedRestarts = earlyLate.filter((change) => change.metric === "reconnection_share" && change.evidenceState === "insufficient")
-  const uncompared = earlyLate.filter((change) => change.evidenceState === "insufficient")
-  const cards = []
-
-  if (read.state === "pattern_change") {
-    const shift = primaryShift(analysis.relationshipDynamics)
-    cards.push(
-      <button
-        key="shift"
-        type="button"
-        id="q-primary-shift"
-        className="q-card"
-        onClick={() => onJump({ dest: "changes", targetId: REPORT_HEADING_ID, triggerId: "q-primary-shift", mode: shift?.mode ?? "earlyLate" })}
-      >
-        <div className="q-head">
-          <span className="q-title">{shift ? questionTitle(shift.rows[0].metric) : questionTitle("")}</span>
-          <Badge kind="p0">Measured shift</Badge>
-        </div>
-        <p className="q-body">{read.summary}</p>
-        <div className="q-foot">
-          <span>Open early-vs-late &amp; recent-vs-prior evidence</span>
-          <span aria-hidden="true">→</span>
-        </div>
-      </button>,
-    )
-  }
-
-  if (uncomparedRestarts.length > 0) {
-    const sample = uncomparedRestarts[0]
-    const missing = sample.earlierValue === null || sample.laterValue === null
-    cards.push(
-      <button
-        key="restarts"
-        type="button"
-        id="q-restarts-insuff"
-        className="q-card insuff"
-        onClick={() => onJump({ dest: "changes", targetId: CHANGES_NOT_COMPARED_ID, triggerId: "q-restarts-insuff", mode: "earlyLate" })}
-      >
-        <div className="q-head">
-          <span className="q-title">Did who restarted the chat change?</span>
-          <Badge kind={missing ? "unavail" : "insuff"}>{missing ? "Unavailable" : "Too few events"}</Badge>
-        </div>
-        <p className="q-body tnum">
-          {missing
-            ? `Not compared. Restarts after a 24h+ pause were not observed in one or both periods (earlier: ${formatMetricValue(sample.metric, sample.earlierValue)}, later: ${formatMetricValue(sample.metric, sample.laterValue)}; n=${formatNumber(sample.earlierSampleSize)}, ${formatNumber(sample.laterSampleSize)}).`
-            : `Not compared. The earlier period contains ${formatNumber(sample.earlierSampleSize)} ${sample.earlierSampleSize === 1 ? "restart" : "restarts"} after a 24h+ pause, and the later period contains ${formatNumber(sample.laterSampleSize)} — below the comparison floor.`}
-        </p>
-        <div className="q-foot">
-          <span>Inspect sample floor in Changes</span>
-          <span aria-hidden="true">→</span>
-        </div>
-      </button>,
-    )
-  } else if (uncompared.length > 0 && read.state !== "pattern_change") {
-    cards.push(
-      <button
-        key="other"
-        type="button"
-        id="q-other-insuff"
-        className="q-card insuff"
-        onClick={() => onJump({ dest: "changes", targetId: CHANGES_NOT_COMPARED_ID, triggerId: "q-other-insuff", mode: "earlyLate" })}
-      >
-        <div className="q-head">
-          <span className="q-title">Were all period comparisons testable?</span>
-          <Badge kind="insuff">{formatNumber(uncompared.length)} not compared</Badge>
-        </div>
-        <p className="q-body">Some metrics (such as {uncompared[0].label.toLowerCase()}) had too few observed events or missing periods to compare safely.</p>
-        <div className="q-foot">
-          <span>Inspect uncompared rows in Changes</span>
-          <span aria-hidden="true">→</span>
-        </div>
-      </button>,
-    )
-  }
-
-  return cards.length ? (
-    <div className="q-pair" role="group" aria-label="Key questions for this read">
-      {cards}
-    </div>
-  ) : null
-}
-
 export function OverviewScreen({
   analysis,
   relationshipRead: read,
@@ -171,6 +63,13 @@ export function OverviewScreen({
   const isGroup = participants.length > 2
   const elapsedTimeRead = isElapsedTimeRead(read)
 
+  const { adaptiveWindows, pauseSummary, earlyLate, recentPrior } = analysis.relationshipDynamics
+  const eligible = adaptiveWindows.filter((window) => window.eligible)
+  // Respect the core's choice even when it came from the shorter comparison.
+  const mode = primaryShift(analysis.relationshipDynamics)?.mode ?? (earlyLate.available || !recentPrior.available ? "earlyLate" : "recentPrior")
+  const comparison = analysis.relationshipDynamics[mode]
+  const withheld = comparison.changes.filter((change) => change.evidenceState !== "sufficient")
+
   let figure = null
   if (read.state === "pattern_change") figure = <PeriodShiftFigure analysis={analysis} tones={tones} />
   else if (read.state === "carried_contact") figure = <CarriedContactFigure analysis={analysis} tones={tones} />
@@ -179,12 +78,12 @@ export function OverviewScreen({
   } else {
     figure = (
       <FolioCard pad recessed>
-        <p className="strong">Why no pattern read is claimed</p>
+        <p className="strong">{isGroup ? "Activity in this group" : "Why no pattern read is claimed"}</p>
         <p className="folio-sub">
           This export contains <strong className="tnum">{formatNumber(overview.messageCount)}</strong> {overview.messageCount === 1 ? "message" : "messages"} across{" "}
           <strong className="tnum">{formatNumber(overview.activeDays)}</strong> active {overview.activeDays === 1 ? "day" : "days"} and{" "}
-          <strong className="tnum">{formatNumber(replyDynamics.replyCount)}</strong> observed sender {replyDynamics.replyCount === 1 ? "switch" : "switches"}. ChatSense
-          requires larger samples before summarizing a pattern change or contact balance.
+          <strong className="tnum">{formatNumber(replyDynamics.replyCount)}</strong> observed sender {replyDynamics.replyCount === 1 ? "switch" : "switches"}.
+          {!isGroup && " ChatSense requires larger samples before summarizing a pattern change or contact balance."}
         </p>
       </FolioCard>
     )
@@ -194,43 +93,90 @@ export function OverviewScreen({
 
   return (
     <>
-      <div className="boundary-bar">
-        <span className="tnum">
-          <strong>{formatDateRange(overview.startedAt, overview.endedAt, { includeYear: true })}</strong> · {formatNumber(overview.messageCount)} msgs ·{" "}
-          {formatNumber(overview.activeDays)} of {formatNumber(spanDays)} active {spanDays === 1 ? "day" : "days"}
-        </span>
-        {/* Give legacy WebViews a fresh accessibility node when the cutoff changes. */}
-        <button
-          key={stopDate}
-          type="button"
-          id="btn-boundary-stop"
-          className="boundary-stop"
-          onClick={() => onJump({ dest: "rhythm", targetId: DAILY_INSPECTOR_ID, triggerId: "btn-boundary-stop" })}
-        >
-          <span>File stops {stopDate}</span>
-          <span aria-hidden="true">→</span>
-        </button>
-      </div>
+      <div className="record-summary">
+        <div className="boundary-bar">
+          <div id={REPORT_HEADING_ID} className="tnum" tabIndex={-1}>
+            <strong>{formatDateRange(overview.startedAt, overview.endedAt, { includeYear: true })}</strong>
+            <div>Active on {formatNumber(overview.activeDays)} of {formatNumber(spanDays)} {spanDays === 1 ? "day" : "days"}</div>
+          </div>
+          {/* Give legacy WebViews a fresh accessibility node when the cutoff changes. */}
+          <button
+            key={stopDate}
+            type="button"
+            id="btn-boundary-stop"
+            className="boundary-stop"
+            onClick={() => onJump({ dest: "rhythm", targetId: DAILY_INSPECTOR_ID, triggerId: "btn-boundary-stop" })}
+          >
+            <span>File stops {stopDate}</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
 
-      {isGroup ? (
+        <nav aria-label="Explore this export" className="export-index tnum">
+          <button type="button" id="explore-people" className="export-index-wide" onClick={() => onJump({ dest: "people", targetId: "people-shares", triggerId: "explore-people" })}>
+            <span>
+              <strong>{formatNumber(overview.messageCount)} {overview.messageCount === 1 ? "message" : "messages"} by person</strong>
+              <span className="sender-list">
+                {participants.length <= 4 ? participants.map((person) => (
+                  <span key={person.sender}>
+                    <ParticipantMark tone={tones.get(person.sender) ?? null} className="inline" />
+                    <bdi>{person.sender}</bdi> {formatNumber(person.messageCount)}
+                  </span>
+                )) : `${formatNumber(participants.length)} participants`}
+              </span>
+            </span>
+            <span aria-hidden="true">→</span>
+          </button>
+          <div className="export-index-pair">
+            <button type="button" id="explore-changes" onClick={() => onJump({ dest: "changes", targetId: REPORT_HEADING_ID, triggerId: "explore-changes", mode })}>
+              <span>
+                <strong>Compare periods</strong>
+                {formatNumber(eligible.length)} of {formatNumber(adaptiveWindows.length)} {adaptiveWindows.length === 1 ? "window" : "windows"} eligible
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <button type="button" id="explore-pauses" onClick={() => onJump({ dest: "rhythm", targetId: "recorded-pauses", triggerId: "explore-pauses" })}>
+              <span>
+                <strong>Pauses and restarts</strong>
+                {formatNumber(pauseSummary.longPauseCount)} completed {pauseSummary.longPauseCount === 1 ? "pause" : "pauses"} (24h+)
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </nav>
+      </div>
+      {isGroup && read.state !== "insufficient_evidence" ? (
         <Caveat warn>
           <p>
-            <strong>Group chat ({formatNumber(participants.length)} participants):</strong> Two-person relationship reads are not claimed for groups. Sender-switch
-            reply timing and paths are approximate.
+            <strong>Group chat ({formatNumber(participants.length)} participants).</strong> A change of sender can’t tell us who the message was for.
+            Reply timing is approximate.
           </p>
         </Caveat>
       ) : null}
 
-      <RelationshipReadCard
-        read={read}
-        stateTag={stateTagFor(read, elapsedTimeRead)}
-        figure={figure}
-        evidence={evidence}
-        questions={<PairedQuestions read={read} analysis={analysis} onJump={onJump} />}
-        onOpenEvidence={(section: ReportTab) =>
-          onJump({ dest: section, targetId: section === "overview" ? OVERVIEW_TOTALS_ID : REPORT_HEADING_ID, triggerId: "btn-read-details" })
-        }
-      />
+      <ScopeComparisonPreview analysis={analysis} read={read} tones={tones} onJump={onJump} />
+
+      <div className="overview-read">
+        <RelationshipReadCard
+          read={read}
+          stateTag={`Selected by ChatSense · ${stateTagFor(read, elapsedTimeRead)}`}
+          figure={figure}
+          evidence={evidence}
+          withheld={withheld.length ? (
+            <button
+              type="button"
+              id="see-withheld"
+              className="withheld-link"
+              onClick={() => onJump({ dest: "changes", targetId: CHANGES_NOT_COMPARED_ID, triggerId: "see-withheld", mode })}
+            >
+              {comparison.label} · {formatNumber(withheld.length)} of {formatNumber(comparison.changes.length)} measures couldn’t be compared →
+            </button>
+          ) : null}
+          onOpenEvidence={(section: ReportTab) =>
+            onJump({ dest: section, targetId: section === "overview" ? OVERVIEW_TOTALS_ID : REPORT_HEADING_ID, triggerId: "btn-read-details", mode: section === "changes" ? mode : undefined })
+          }
+        />
+      </div>
 
       <section aria-labelledby={OVERVIEW_TOTALS_ID} className="totals-section">
         <h2 id={OVERVIEW_TOTALS_ID} className="section-h2" tabIndex={-1}>

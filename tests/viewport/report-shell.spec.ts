@@ -7,7 +7,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test"
 // Inputs are the committed synthetic Stage 8A stimuli; no personal export.
 const DIR = path.join(process.cwd(), "tests", "viewport", "fixtures", "stage8a-v1")
 const TABS = ["Overview", "Changes", "People", "Rhythm"] as const
-const IMPORT_HEADING = "See observable communication patterns from a WhatsApp export."
+const IMPORT_HEADING = "Explore a WhatsApp export"
 // Each Read's evidence button routes to the destination that holds its evidence
 // and focuses that destination's heading (the Overview totals heading for the
 // "inspect observed counts below" case).

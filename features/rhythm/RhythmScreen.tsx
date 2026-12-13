@@ -43,6 +43,7 @@ export function RhythmScreen({
         </FolioCard>
       )}
 
+      <h2 id="recorded-pauses" className="section-h2" tabIndex={-1}>Pauses inside the export</h2>
       <StatGrid>
         <StatTile label="Longest completed pause" value={formatMinutes(silence.longestSilenceMinutes)} note={`${formatNumber(pauses.longPauseCount)} pauses ≥ 24h`} />
         <StatTile

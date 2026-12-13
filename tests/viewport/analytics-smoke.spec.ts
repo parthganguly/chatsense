@@ -15,7 +15,7 @@ test("onboarding explains the product and demo import reaches analysis", async (
   await page.goto("/")
 
   // Onboarding content before any import.
-  await expect(page.getByRole("heading", { level: 1, name: "See observable communication patterns from a WhatsApp export." })).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1, name: "Explore a WhatsApp export" })).toBeVisible()
   await expect(page.getByText("Choose WhatsApp export")).toBeVisible()
   await expect(page.getByText("Try demo export")).toBeVisible()
   await expect(page.getByText("What you'll see")).toBeVisible()
