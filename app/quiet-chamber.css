@@ -496,20 +496,20 @@ bdi {
 .brand-mark {
   display: flex;
   align-items: center;
-  gap: 10px;
   margin-bottom: 22px;
 }
 
 .mark-dots {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
   flex-shrink: 0;
+  margin-right: 10px;
 }
 
 .mark-dot-a {
   width: 10px;
   height: 10px;
+  margin-right: 5px;
   border-radius: 50%;
   background: var(--p0);
 }
@@ -546,8 +546,8 @@ bdi {
 }
 
 .action-stack {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin-bottom: 18px;
 }
@@ -1076,10 +1076,9 @@ details.fold[open] > summary::after {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  row-gap: 2px;
 }
 
-.period-pair-title > strong, .period-measure > div { margin-right: 12px; }
+.period-pair-title > strong, .period-measure > div { margin: 0 12px 2px 0; }
 .period-pair-title { color: var(--accent); font-weight: 600; }
 .period-measure { margin-top: 6px; border-top: 1px solid var(--rule); padding-top: 6px; }
 .period-measure > div { flex: 1 1 11rem; min-width: 0; }
