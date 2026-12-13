@@ -100,15 +100,20 @@ test("three qualifying windows allow a recent comparison without a four-window r
   await expect(page.locator(".period-pair").first()).toContainText("found 3")
 })
 
-test("a chat-wide rate belongs to the chat and its detail includes active days", async ({ page }) => {
-  // Repeat messages at their original timestamps to vary only the event density.
-  const input = april.trim().split("\n").flatMap((line, i) => i < 40 ? [line] : Array(5).fill(line))
-  await open(page, input.join("\n"))
+test("a chat-wide 29.63% rate change rounds to the 30% threshold", async ({ page }) => {
+  const input = [1, 2, 8, 9, 15, 16].flatMap((day) =>
+    Array.from({ length: day < 15 ? 27 : 35 }, (_, i) =>
+      `${String(day).padStart(2, "0")}/04/26, 09:${String(i).padStart(2, "0")} - ${i % 2 ? "Ravi" : "Asha"}: Test`,
+    ),
+  )
+  await open(page, input.join("\n"), "2026-04-16T12:00:00Z")
   const row = page.locator(".scope-preview-row")
   await expect(row).toHaveCount(1)
   await expect(row.locator(".scope-row-name")).toHaveText("This chat")
-  await expect(row.locator(".scope-val").first()).toHaveText("10/day → 50/day")
+  await expect(row.locator(".scope-val")).toHaveText(["Unavailable", "27/day → 35/day"])
+  await expect(row.locator(".scope-meta").last()).toContainText("Increased")
   await row.click()
   await expect(page.locator("#compare-measure option:checked")).toHaveText("Messages per active day")
-  await expect(page.locator(".period-pair").first().locator(".period-base")).toHaveText(["40 messages on 4 active days", "200 messages on 4 active days"])
+  await expect(page.locator(".period-pair").last().locator(".period-base")).toHaveText(["54 messages on 2 active days", "70 messages on 2 active days"])
+  await expect(page.locator(".comparison-rule-line")).toContainText("rounds the percentage change")
 })
