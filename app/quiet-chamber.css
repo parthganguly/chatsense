@@ -849,6 +849,21 @@ details.fold[open] > summary::after {
   color: var(--btn-ink-fg);
 }
 
+/* Save space for the section name when Back shares the top line. */
+@media (max-width: 390px) {
+  .topbar .topbar-btn {
+    padding-inline: 7px;
+    min-width: 44px;
+  }
+  .topbar-left { flex-basis: 9rem; }
+  .topbar-btn + .topbar-meta .top-title { font-size: 0.9375rem; }
+}
+@media (max-width: 349px) {
+  .chap-btn { font-size: 0.8125rem; padding-inline: 3px; }
+  .boundary-bar > div { margin-right: 5px; }
+  .boundary-stop { padding-inline: 6px; }
+}
+
 /* Read Headline Block */
 .read-meta-row {
   display: flex;
@@ -1193,7 +1208,15 @@ details.fold[open] > summary::after {
   color: var(--muted);
 }
 
-/* Subordinate the automatic read slightly so symmetric evidence leads calmly. */
+@media (max-width: 349px) {
+  .scope-preview-head, .scope-preview-row {
+    grid-template-columns: minmax(3.75rem, .64fr) minmax(0, 1fr) minmax(0, 1fr) 1rem;
+    padding-inline: 8px;
+    column-gap: 5px;
+  }
+}
+
+/* Keep the automatic read visually secondary to the comparison. */
 .overview-read {
   padding-top: 12px;
   border-top: 1px solid var(--rule);
