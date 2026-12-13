@@ -21,15 +21,15 @@ interface Rule {
   details: string[]
 }
 
-const NO_MINIMUM = "No minimum count applies, so a short period can qualify."
+const NO_MINIMUM = "Qualifying windows need no additional sample minimum for this measure."
 
 // The core decides notability. This only describes its rule, using its constants.
 function shareRule(points: number, sample: string): Rule {
   return {
-    line: `Notable: the two shares differ by at least ${formatNumber(points)} percentage points.`,
+    line: `A notable difference is at least ${formatNumber(points)} percentage points.`,
     details: [
-      `Points, not percent: 40% → ${40 + points}% is ${formatNumber(points)} points. Smaller gaps show as No notable shift.`,
-      "A share of 0% is compared like any value; an unobserved share isn’t treated as 0%.",
+      `For example, 40% → ${40 + points}% is ${formatNumber(points)} points. Smaller gaps show as No notable shift.`,
+      "A share of 0% is a recorded value. An unobserved share stays unavailable.",
       sample,
     ],
   }
@@ -37,7 +37,7 @@ function shareRule(points: number, sample: string): Rule {
 
 const rules: Record<MetricKey, Rule> = {
   median_reply_minutes: {
-    line: `Notable: one median is at least ${formatNumber(NOTABLE_REPLY_LATENCY_RELATIVE_MULTIPLIER)}× the other and they differ by at least ${formatNumber(NOTABLE_REPLY_LATENCY_ABSOLUTE_MIN)} minutes.`,
+    line: `A notable shift needs two positive medians, one at least ${formatNumber(NOTABLE_REPLY_LATENCY_RELATIVE_MULTIPLIER)}× the other, and a gap of at least ${formatNumber(NOTABLE_REPLY_LATENCY_ABSOLUTE_MIN)} minutes.`,
     details: [
       "Both tests must pass. A median of 0 can’t form a ratio, and an unobserved median isn’t compared.",
       `Each period needs at least ${formatNumber(MIN_REPLY_LATENCY_PER_PARTICIPANT)} sender switches by this person. With fewer, the values are withheld.`,
@@ -58,7 +58,7 @@ const rules: Record<MetricKey, Rule> = {
     `Each period needs at least ${formatNumber(MIN_FOLLOW_UP_RELEVANT_TURNS_PER_PARTICIPANT)} eligible turns by this person. With fewer, the values are withheld.`,
   ),
   messages_per_active_day: {
-    line: `Notable: the daily rate rises or drops by at least ${formatNumber(NOTABLE_MESSAGES_PER_ACTIVE_DAY_RELATIVE_PCT)}% from the earlier period.`,
+    line: `A notable shift in messages per active day is at least ${formatNumber(NOTABLE_MESSAGES_PER_ACTIVE_DAY_RELATIVE_PCT)}% from the earlier period.`,
     details: [
       `10/day → ${Math.round(10 + (10 * NOTABLE_MESSAGES_PER_ACTIVE_DAY_RELATIVE_PCT) / 100)}/day is ${formatNumber(NOTABLE_MESSAGES_PER_ACTIVE_DAY_RELATIVE_PCT)}%. A drop counts the same way.`,
       "An earlier rate of 0 has no percentage change, so it is never notable. An unobserved rate isn’t compared.",
@@ -78,14 +78,14 @@ export function ComparisonRule({ metric, className }: { metric: MetricKey; class
     <div className={`comparison-rule${className ? ` ${className}` : ""}`} data-metric={metric}>
       <p className="measure-definition comparison-rule-line">{rule.line}</p>
       <details className="fold fold-flush comparison-rule-more">
-        <summary>How notable is decided</summary>
+        <summary>How does ChatSense decide?</summary>
         <div className="fold-body">
           <ul className="col-list">
             {rule.details.map((text) => <li key={text}>{text}</li>)}
           </ul>
           <p>
-            Notable means the gap cleared this threshold in these exported messages. Shown values are rounded. It
-            doesn’t show why, and comparisons that reuse the same windows can’t confirm each other.
+            Values are rounded for display. A difference below the threshold can still matter to you.
+            This comparison doesn’t show why a value changed.
           </p>
         </div>
       </details>

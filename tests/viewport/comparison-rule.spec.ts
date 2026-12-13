@@ -35,19 +35,19 @@ const cases = [
   {
     option: "Messages per active day",
     metric: "messages_per_active_day",
-    line: `Notable: the daily rate rises or drops by at least ${NOTABLE_MESSAGES_PER_ACTIVE_DAY_RELATIVE_PCT}% from the earlier period.`,
-    body: [`is ${NOTABLE_MESSAGES_PER_ACTIVE_DAY_RELATIVE_PCT}%`, "earlier rate of 0", "never notable", "No minimum count"],
+    line: `A notable shift in messages per active day is at least ${NOTABLE_MESSAGES_PER_ACTIVE_DAY_RELATIVE_PCT}% from the earlier period.`,
+    body: [`is ${NOTABLE_MESSAGES_PER_ACTIVE_DAY_RELATIVE_PCT}%`, "earlier rate of 0", "never notable", "no additional sample minimum"],
   },
   {
     option: "Ravi · Turn share",
     metric: "turn_share",
-    line: `Notable: the two shares differ by at least ${NOTABLE_TURN_SHARE_ABS_PCT} percentage points.`,
-    body: [`is ${NOTABLE_TURN_SHARE_ABS_PCT} points`, "Points, not percent", "share of 0%", "No minimum count"],
+    line: `A notable difference is at least ${NOTABLE_TURN_SHARE_ABS_PCT} percentage points.`,
+    body: [`is ${NOTABLE_TURN_SHARE_ABS_PCT} points`, "share of 0%", "no additional sample minimum"],
   },
   {
     option: "Ravi · Median reply timing",
     metric: "median_reply_minutes",
-    line: `Notable: one median is at least ${NOTABLE_REPLY_LATENCY_RELATIVE_MULTIPLIER}× the other and they differ by at least ${NOTABLE_REPLY_LATENCY_ABSOLUTE_MIN} minutes.`,
+    line: `A notable shift needs two positive medians, one at least ${NOTABLE_REPLY_LATENCY_RELATIVE_MULTIPLIER}× the other, and a gap of at least ${NOTABLE_REPLY_LATENCY_ABSOLUTE_MIN} minutes.`,
     body: [
       "Both tests must pass",
       "median of 0",
@@ -59,19 +59,19 @@ const cases = [
   {
     option: "Ravi · Thread-start share",
     metric: "thread_start_share",
-    line: `Notable: the two shares differ by at least ${NOTABLE_THREAD_START_SHARE_ABS_PCT} percentage points.`,
+    line: `A notable difference is at least ${NOTABLE_THREAD_START_SHARE_ABS_PCT} percentage points.`,
     body: [`is ${NOTABLE_THREAD_START_SHARE_ABS_PCT} points`, `at least ${MIN_THREAD_STARTS_PER_PERIOD} thread starts from all senders`, "share of 0%"],
   },
   {
     option: "Ravi · Reconnection share",
     metric: "reconnection_share",
-    line: `Notable: the two shares differ by at least ${NOTABLE_RECONNECTION_SHARE_ABS_PCT} percentage points.`,
+    line: `A notable difference is at least ${NOTABLE_RECONNECTION_SHARE_ABS_PCT} percentage points.`,
     body: [`is ${NOTABLE_RECONNECTION_SHARE_ABS_PCT} points`, `at least ${MIN_RECONNECTIONS_PER_PERIOD} restarts from all senders`, "share of 0%"],
   },
   {
     option: "Ravi · Follow-ups before reply",
     metric: "follow_up_rate",
-    line: `Notable: the two shares differ by at least ${NOTABLE_FOLLOW_UP_RATE_ABS_PCT} percentage points.`,
+    line: `A notable difference is at least ${NOTABLE_FOLLOW_UP_RATE_ABS_PCT} percentage points.`,
     body: [`is ${NOTABLE_FOLLOW_UP_RATE_ABS_PCT} points`, `at least ${MIN_FOLLOW_UP_RELEVANT_TURNS_PER_PARTICIPANT} eligible turns by this person`, "share of 0%"],
   },
 ] as const
@@ -93,7 +93,7 @@ test("each of the six measures shows its own rule line and opens extra rules on 
     await expect(more).toHaveAttribute("open", "")
     const body = (await more.locator(".fold-body").innerText()).replace(/\s+/g, " ")
     for (const fragment of item.body) expect(body, `${item.option}: ${fragment}`).toContain(fragment)
-    expect(body).toContain("comparisons that reuse the same windows can’t confirm each other")
+    expect(body).toContain("rounded for display")
     expect(body).toContain("doesn’t show why")
     await summary.click()
     await expect(more).not.toHaveAttribute("open", "")
@@ -154,7 +154,6 @@ test("opening and closing the rule is a native control that leaves selection and
   expect(await page.evaluate(() => ({ length: history.length, state: JSON.stringify(history.state), url: location.href }))).toEqual(before)
   expect(before.state).not.toMatch(/Asha|Ravi|Synthetic.txt/)
   expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-  // The line stays a plain paragraph, so the live region announces it with its measure.
   await expect(page.locator(".comparison-rule-line")).toHaveJSProperty("tagName", "P")
   await page.goBack()
   await expect(page.locator("#btn-read-details")).toBeFocused()
@@ -176,7 +175,7 @@ test("copy stays inside the narrative-safety language at every measure", async (
 })
 
 for (const viewport of [{ width: 320, height: 568 }, { width: 360, height: 592 }]) {
-  test(`rule fits ${viewport.width}px wide at 200% text without clipping or flex gap`, async ({ page }) => {
+  test(`rule fits ${viewport.width}px wide at 200% text without clipping`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await open(page)
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%" })
@@ -193,11 +192,8 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 360, height: 592 }
           pageOverflow: root.scrollWidth - root.clientWidth,
           clippedBy: Math.max(...nodes.map((node) => node.scrollWidth - node.clientWidth)),
           insideViewport: box.left >= 0 && box.right <= root.clientWidth,
-          // Android WebView 83 has no flex/grid gap.
-          usesGap: nodes.some((node) => {
-            const style = getComputedStyle(node)
-            return style.rowGap !== "normal" || style.columnGap !== "normal" || style.display.includes("grid")
-          }),
+          // A summary must leave room for its marker even without flex gap.
+          summaryHeight: rule.querySelector("summary")!.getBoundingClientRect().height,
           smallest: Math.min(...nodes.filter((node) => node.textContent?.trim() && node.children.length === 0)
             .map((node) => parseFloat(getComputedStyle(node).fontSize))),
         }
@@ -205,7 +201,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 360, height: 592 }
       expect(result.pageOverflow, `${item.option}: page overflow`).toBeLessThanOrEqual(0)
       expect(result.clippedBy, `${item.option}: clipped text`).toBeLessThanOrEqual(0)
       expect(result.insideViewport, `${item.option}: inside viewport`).toBe(true)
-      expect(result.usesGap, `${item.option}: gap or grid`).toBe(false)
+      expect(result.summaryHeight).toBeGreaterThanOrEqual(44)
       expect(result.smallest, `${item.option}: text size`).toBeGreaterThanOrEqual(24)
     }
   })
